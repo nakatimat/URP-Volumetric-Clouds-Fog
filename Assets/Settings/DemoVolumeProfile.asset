@@ -1,0 +1,210 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-3296268160011326635
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d23d1562b31d6d4c96b8d4e732d5178, type: 3}
+  m_Name: VolumetricCloudsVolume
+  m_EditorClassIdentifier: CloudsFog.Runtime::Clouds.VolumetricCloudsVolume
+  active: 1
+  enabled:
+    m_OverrideState: 1
+    m_Value: 1
+  weather:
+    m_OverrideState: 1
+    m_Value: 3
+  bottomAltitude:
+    m_OverrideState: 1
+    m_Value: 600
+  thickness:
+    m_OverrideState: 0
+    m_Value: 900
+  fadeDistance:
+    m_OverrideState: 0
+    m_Value: 30000
+  coverage:
+    m_OverrideState: 0
+    m_Value: 0.5
+  density:
+    m_OverrideState: 0
+    m_Value: 1
+  cloudSize:
+    m_OverrideState: 1
+    m_Value: 2200
+  detail:
+    m_OverrideState: 1
+    m_Value: 0.5
+  detailScale:
+    m_OverrideState: 0
+    m_Value: 6
+  windDirection:
+    m_OverrideState: 0
+    m_Value: 90
+  windSpeed:
+    m_OverrideState: 0
+    m_Value: 10
+  sunIntensity:
+    m_OverrideState: 1
+    m_Value: 1.2
+  maxBrightness:
+    m_OverrideState: 1
+    m_Value: 0.95
+  ambientIntensity:
+    m_OverrideState: 0
+    m_Value: 1.2
+  absorption:
+    m_OverrideState: 0
+    m_Value: 1
+  silverLining:
+    m_OverrideState: 0
+    m_Value: 0.7
+  lightTint:
+    m_OverrideState: 0
+    m_Value: {r: 1, g: 0.98, b: 0.95, a: 1}
+  shadowTint:
+    m_OverrideState: 0
+    m_Value: {r: 0.9, g: 0.93, b: 1, a: 1}
+  steps:
+    m_OverrideState: 1
+    m_Value: 64
+  lightSteps:
+    m_OverrideState: 0
+    m_Value: 5
+  resolution:
+    m_OverrideState: 0
+    m_Value: 2
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d7fd9488000d3734a9e00ee676215985, type: 3}
+  m_Name: DemoVolumeProfile
+  m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.VolumeProfile
+  components:
+  - {fileID: -3296268160011326635}
+  - {fileID: 2283711584369262022}
+  - {fileID: 8599758324208907316}
+--- !u!114 &2283711584369262022
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f65be3f3048eda48819e344bfa93e44, type: 3}
+  m_Name: VolumetricFogVolume
+  m_EditorClassIdentifier: CloudsFog.Runtime::Fog.VolumetricFogVolume
+  active: 1
+  enabled:
+    m_OverrideState: 1
+    m_Value: 1
+  density:
+    m_OverrideState: 1
+    m_Value: 0.045
+  color:
+    m_OverrideState: 0
+    m_Value: {r: 0.85, g: 0.88, b: 0.92, a: 1}
+  baseHeight:
+    m_OverrideState: 1
+    m_Value: 1.5
+  heightFalloff:
+    m_OverrideState: 1
+    m_Value: 0.2
+  maxDistance:
+    m_OverrideState: 1
+    m_Value: 70
+  sunIntensity:
+    m_OverrideState: 1
+    m_Value: 2
+  ambientIntensity:
+    m_OverrideState: 1
+    m_Value: 0.6
+  localLightsIntensity:
+    m_OverrideState: 1
+    m_Value: 1
+  anisotropy:
+    m_OverrideState: 1
+    m_Value: 0.65
+  maxBrightness:
+    m_OverrideState: 1
+    m_Value: 0.9
+  godRaysIntensity:
+    m_OverrideState: 1
+    m_Value: 0.15
+  godRaysLength:
+    m_OverrideState: 0
+    m_Value: 0.9
+  godRaysDecay:
+    m_OverrideState: 0
+    m_Value: 0.95
+  noiseAmount:
+    m_OverrideState: 1
+    m_Value: 0.45
+  noiseSize:
+    m_OverrideState: 0
+    m_Value: 12
+  windDirection:
+    m_OverrideState: 0
+    m_Value: 90
+  windSpeed:
+    m_OverrideState: 0
+    m_Value: 1
+  steps:
+    m_OverrideState: 1
+    m_Value: 64
+  resolution:
+    m_OverrideState: 0
+    m_Value: 2
+--- !u!114 &8599758324208907316
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 97c23e3b12dc18c42a140437e53d3951, type: 3}
+  m_Name: Tonemapping
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.Tonemapping
+  active: 1
+  mode:
+    m_OverrideState: 1
+    m_Value: 0
+  neutralHDRRangeReductionMode:
+    m_OverrideState: 0
+    m_Value: 2
+  acesPreset:
+    m_OverrideState: 0
+    m_Value: 3
+  hueShiftAmount:
+    m_OverrideState: 0
+    m_Value: 0
+  detectPaperWhite:
+    m_OverrideState: 0
+    m_Value: 0
+  paperWhite:
+    m_OverrideState: 0
+    m_Value: 300
+  detectBrightnessLimits:
+    m_OverrideState: 0
+    m_Value: 1
+  minNits:
+    m_OverrideState: 0
+    m_Value: 0.005
+  maxNits:
+    m_OverrideState: 0
+    m_Value: 1000
