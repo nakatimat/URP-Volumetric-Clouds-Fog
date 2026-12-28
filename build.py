@@ -1,5 +1,5 @@
 """Builds the site from the wiki pages. Usage: python build.py <folder of the wiki repository>. Needs the GitHub CLI (gh)."""
-import html, json, re, subprocess, sys
+import hashlib, html, json, re, subprocess, sys
 
 WIKI = sys.argv[1]
 REPO = "https://github.com/nakatimat/URP-Volumetric-Clouds-Fog"
@@ -43,6 +43,12 @@ def render(markdown):
     return out.stdout.decode("utf-8")
 
 
+def asset(root, name):
+    # The content's fingerprint in the address: a browser never mixes a new page with an old file it had kept.
+    with open(f"assets/{name}", "rb") as f:
+        return f"{root}assets/{name}?v={hashlib.sha1(f.read()).hexdigest()[:8]}"
+
+
 def page(lang, title, body, root, other_link, extra=""):
     t = TEXT[lang]
     home = f"{root}index.html" if lang == "en" else f"{root}pt/index.html"
@@ -53,7 +59,7 @@ def page(lang, title, body, root, other_link, extra=""):
 <title>{html.escape(title)}</title>
 <meta name="description" content="{html.escape(t['sub'])}">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="{FONTS}">
-<link rel="stylesheet" href="{root}assets/style.css">
+<link rel="stylesheet" href="{asset(root, 'style.css')}">
 </head>
 <body>
 <div class="page">
@@ -61,7 +67,7 @@ def page(lang, title, body, root, other_link, extra=""):
 {body}
 <footer>{t['note']} MIT.</footer>
 </div>
-<script src="{root}assets/draw.js"></script><script src="{root}assets/sky.js"></script><script src="{root}assets/sketches.js"></script>{extra}
+<script src="{asset(root, 'draw.js')}"></script><script src="{asset(root, 'sky.js')}"></script><script src="{asset(root, 'sketches.js')}"></script>{extra}
 </body>
 </html>
 """

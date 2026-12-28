@@ -5,7 +5,7 @@
 <title>Clouds and fog in URP, a notebook</title>
 <meta name="description" content="Notes on how we made volumetric clouds and fog for Unity 6, with sketches you can poke.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400&family=Shantell+Sans:wght@400;700&family=IBM+Plex+Mono&display=swap">
-<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/style.css?v=d9c4af60">
 </head>
 <body>
 <div class="page">
@@ -13,6 +13,6 @@
 <div class="col"><h1 class="shout">Bring Unity HDRP into <mark>your URP project!</mark></h1><p class="lede">Notes on how we made volumetric clouds and fog for Unity 6, with sketches you can poke.</p><p>Everything here runs in your browser. Play first, read after: the sky below is the whole idea in one picture.</p><p class="note aside">↙ drag on the sky!</p><div data-sketch="sky"></div><h2 class="hand">The notebook</h2><ol class="toc"><li><div><a href="01-overview.html">Overview</a><span>To draw air full of droplets, the shader steps along each ray and adds up what it finds.</span></div></li><li><div><a href="02-noise.html">Noise</a><span>The shape of the clouds is computed once, stored in a 3D texture and only looked up in game.</span></div></li><li><div><a href="03-clouds.html">Clouds</a><span>Each sky pixel crosses the cloud layer asking how much cloud there is and how much sunlight reaches it.</span></div></li><li><div><a href="04-fog.html">Fog and sun rays</a><span>The air is cut into small boxes, each gets light and shadow, then they are added from front to back.</span></div></li><li><div><a href="05-shadows.html">Shadows and transparents</a><span>The clouds become a filter on the sunlight, and each pane or particle takes the fog of its own distance.</span></div></li><li><div><a href="06-problems.html">Problems and fixes</a><span>What went wrong, why, and how it was solved.</span></div></li></ol><figure class="photo"><img src="../assets/colonnade.png" alt=""><figcaption>The real thing, in Unity</figcaption></figure><h2 class="hand">More things to poke</h2><div data-sketch="march"></div><div data-sketch="island"></div><h2 class="hand">Write in the margins too</h2><p>Fork it, break it, make it better. Fixing a typo counts. So does telling us a sketch here is confusing.</p><p><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/fork">fork</a> · <a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/issues/new">open an issue</a> · <a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/blob/main/CONTRIBUTING.md">how to contribute</a></p></div>
 <footer>Effects in the style of HDRP, written for URP. No HDRP code; not affiliated with Unity. MIT.</footer>
 </div>
-<script src="../assets/draw.js"></script><script src="../assets/sky.js"></script><script src="../assets/sketches.js"></script>
+<script src="../assets/draw.js?v=dbb39719"></script><script src="../assets/sky.js?v=4f7fbf81"></script><script src="../assets/sketches.js?v=1c5de1a9"></script>
 </body>
 </html>
