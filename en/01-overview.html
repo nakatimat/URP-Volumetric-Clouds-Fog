@@ -5,12 +5,12 @@
 <title>1. Overview · Clouds and fog in URP, a notebook</title>
 <meta name="description" content="Notes on how we made volumetric clouds and fog for Unity 6, with sketches you can poke.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400&family=Shantell+Sans:wght@400;700&family=IBM+Plex+Mono&display=swap">
-<link rel="stylesheet" href="../assets/style.css?v=d9c4af60">
+<link rel="stylesheet" href="../assets/style.css?v=b5edccee">
 </head>
 <body>
+<header class="bar"><div><a class="name" href="../index.html">Clouds and fog in URP, a notebook</a><a href="../index.html">all pages</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">code</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">wiki</a><div class="lang" aria-label="language"><b>English</b><a href="../pt/01-visao-geral.html" hreflang="pt">Português</a></div></div></header>
 <div class="page">
-<nav class="top"><a class="name" href="../index.html">Clouds and fog in URP, a notebook</a><a href="../index.html">all pages</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">code</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">wiki</a><a href="../pt/01-visao-geral.html">em português</a></nav>
-<article class="col"><h1>1. Overview</h1><p class="lede">To draw air full of droplets, the shader steps along each ray and adds up what it finds.</p><div class="markdown-heading"><h2 class="heading-element">The idea</h2><a id="user-content-the-idea" class="anchor" aria-label="Permalink: The idea" href="#the-idea"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<div class="chapter"><aside><a class="on" href="01-overview.html">1. Overview</a><a class="" href="02-noise.html">2. Noise</a><a class="" href="03-clouds.html">3. Clouds</a><a class="" href="04-fog.html">4. Fog and sun rays</a><a class="" href="05-shadows.html">5. Shadows and transparents</a><a class="" href="06-problems.html">6. Problems and fixes</a></aside><article><h1>1. Overview</h1><p class="lede">To draw air full of droplets, the shader steps along each ray and adds up what it finds.</p><div class="markdown-heading"><h2 class="heading-element">The idea</h2><a id="user-content-the-idea" class="anchor" aria-label="Permalink: The idea" href="#the-idea"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
 <p>A normal object is a shell of triangles. Clouds and fog have no shell: they are <strong>volume</strong>, air with droplets in it. To draw them, the
 shader walks in small steps along each ray leaving the camera and asks at every step:</p>
 <ol>
@@ -79,10 +79,10 @@ though the cloud picture is smaller than the screen.</li>
 </tr>
 </tbody>
 </table>
-<h2 class="hand">Now you try</h2><div data-sketch="march"></div><nav class="pager"><span></span><a href="02-noise.html">next: 2. Noise →</a></nav></article>
+<nav class="pager"><span></span><a href="02-noise.html">next: 2. Noise →</a></nav></article><section class="play"><h2 class="hand">Now you try</h2><div data-sketch="march"></div></section></div>
 <footer>Effects in the style of HDRP, written for URP. No HDRP code; not affiliated with Unity. MIT.</footer>
 </div>
-<script src="../assets/draw.js?v=dbb39719"></script><script src="../assets/sky.js?v=4f7fbf81"></script><script src="../assets/sketches.js?v=1c5de1a9"></script>
+<script src="../assets/draw.js?v=dbb39719"></script><script src="../assets/sky.js?v=2590a771"></script><script src="../assets/sketches.js?v=1c5de1a9"></script>
 <script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
 <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
 <script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"neutral", look:"handDrawn", fontFamily:"Shantell Sans"});</script>

@@ -5,12 +5,12 @@
 <title>2. Noise · Clouds and fog in URP, a notebook</title>
 <meta name="description" content="Notes on how we made volumetric clouds and fog for Unity 6, with sketches you can poke.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400&family=Shantell+Sans:wght@400;700&family=IBM+Plex+Mono&display=swap">
-<link rel="stylesheet" href="../assets/style.css?v=d9c4af60">
+<link rel="stylesheet" href="../assets/style.css?v=b5edccee">
 </head>
 <body>
+<header class="bar"><div><a class="name" href="../index.html">Clouds and fog in URP, a notebook</a><a href="../index.html">all pages</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">code</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">wiki</a><div class="lang" aria-label="language"><b>English</b><a href="../pt/02-ruidos.html" hreflang="pt">Português</a></div></div></header>
 <div class="page">
-<nav class="top"><a class="name" href="../index.html">Clouds and fog in URP, a notebook</a><a href="../index.html">all pages</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">code</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">wiki</a><a href="../pt/02-ruidos.html">em português</a></nav>
-<article class="col"><h1>2. Noise</h1><p class="lede">The shape of the clouds is computed once, stored in a 3D texture and only looked up in game.</p><div class="markdown-heading"><h2 class="heading-element">Why bake</h2><a id="user-content-why-bake" class="anchor" aria-label="Permalink: Why bake" href="#why-bake"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<div class="chapter"><aside><a class="" href="01-overview.html">1. Overview</a><a class="on" href="02-noise.html">2. Noise</a><a class="" href="03-clouds.html">3. Clouds</a><a class="" href="04-fog.html">4. Fog and sun rays</a><a class="" href="05-shadows.html">5. Shadows and transparents</a><a class="" href="06-problems.html">6. Problems and fixes</a></aside><article><h1>2. Noise</h1><p class="lede">The shape of the clouds is computed once, stored in a 3D texture and only looked up in game.</p><div class="markdown-heading"><h2 class="heading-element">Why bake</h2><a id="user-content-why-bake" class="anchor" aria-label="Permalink: Why bake" href="#why-bake"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
 <p>3D noise is expensive to compute, and the march asks for density millions of times per frame. So the noise is computed <strong>once</strong>, in the
 editor, and stored in 3D textures that tile in all directions. At run time the shader only reads it.</p>
 <div class="markdown-heading"><h2 class="heading-element">Two ingredients</h2><a id="user-content-two-ingredients" class="anchor" aria-label="Permalink: Two ingredients" href="#two-ingredients"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
@@ -39,10 +39,10 @@ range and then change everything at once.</p>
 <div class="markdown-heading"><h2 class="heading-element">Mip levels</h2><a id="user-content-mip-levels" class="anchor" aria-label="Permalink: Mip levels" href="#mip-levels"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
 <p>The texture keeps smaller versions. Far away the shader reads a smaller one; without it the horizon sparkles, because one march step
 jumps over many details.</p>
-<h2 class="hand">Now you try</h2><div data-sketch="worley"></div><div data-sketch="coverage"></div><nav class="pager"><a href="01-overview.html">← before: 1. Overview</a><a href="03-clouds.html">next: 3. Clouds →</a></nav></article>
+<nav class="pager"><a href="01-overview.html">← before: 1. Overview</a><a href="03-clouds.html">next: 3. Clouds →</a></nav></article><section class="play"><h2 class="hand">Now you try</h2><div data-sketch="worley"></div><div data-sketch="coverage"></div></section></div>
 <footer>Effects in the style of HDRP, written for URP. No HDRP code; not affiliated with Unity. MIT.</footer>
 </div>
-<script src="../assets/draw.js?v=dbb39719"></script><script src="../assets/sky.js?v=4f7fbf81"></script><script src="../assets/sketches.js?v=1c5de1a9"></script>
+<script src="../assets/draw.js?v=dbb39719"></script><script src="../assets/sky.js?v=2590a771"></script><script src="../assets/sketches.js?v=1c5de1a9"></script>
 <script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
 <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
 <script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"neutral", look:"handDrawn", fontFamily:"Shantell Sans"});</script>

@@ -12,7 +12,7 @@ CHAPTERS = {
            ("6.-Problemas-e-correções", "06-problemas", [])],
 }
 TEXT = {
-    "en": dict(lang="en", other="pt", shout="Bring Unity HDRP into <mark>your URP project!</mark>", other_name="em português", code="code", try_="Now you try",
+    "en": dict(lang="en", other="pt", shout="Bring Unity HDRP into <mark>your URP project!</mark>", kicker="a field notebook on volumetric clouds and fog", other_name="em português", code="code", try_="Now you try",
         title="Clouds and fog in URP, a notebook",
         sub="Notes on how we made volumetric clouds and fog for Unity 6, with sketches you can poke.",
         hello="Everything here runs in your browser. Play first, read after: the sky below is the whole idea in one picture.",
@@ -22,7 +22,7 @@ TEXT = {
         join_text="Fork it, break it, make it better. Fixing a typo counts. So does telling us a sketch here is confusing.",
         issue="open an issue", guide="how to contribute", note="Effects in the style of HDRP, written for URP. No HDRP code; not affiliated with Unity.",
         back="all pages", prev="before", next="next"),
-    "pt": dict(lang="pt-BR", other="en", shout="Traga o HDRP da Unity <mark>para o seu projeto URP!</mark>", other_name="in English", code="código", try_="Agora é com você",
+    "pt": dict(lang="pt-BR", other="en", shout="Traga o HDRP da Unity <mark>para o seu projeto URP!</mark>", kicker="um caderno de campo sobre nuvens e névoa volumétricas", other_name="in English", code="código", try_="Agora é com você",
         title="Nuvens e névoa na URP, um caderno",
         sub="Anotações de como fizemos nuvens e névoa volumétricas para a Unity 6, com rabiscos que dá para cutucar.",
         hello="Tudo aqui roda no seu navegador. Brinque primeiro, leia depois: o céu aí embaixo é a ideia inteira numa imagem só.",
@@ -52,6 +52,9 @@ def asset(root, name):
 def page(lang, title, body, root, other_link, extra=""):
     t = TEXT[lang]
     home = f"{root}index.html" if lang == "en" else f"{root}pt/index.html"
+    here, there = ("English", "Português") if lang == "en" else ("Português", "English")
+    pair = [f"<b>{here}</b>", f'<a href="{other_link}" hreflang="{t["other"]}">{there}</a>']
+    switch = f'<div class="lang" aria-label="language">{"".join(pair if lang == "pt" else pair)}</div>'
     return f"""<!doctype html>
 <html lang="{t['lang']}">
 <head>
@@ -62,8 +65,8 @@ def page(lang, title, body, root, other_link, extra=""):
 <link rel="stylesheet" href="{asset(root, 'style.css')}">
 </head>
 <body>
+<header class="bar"><div><a class="name" href="{home}">{t['title']}</a><a href="{home}">{t['back']}</a><a href="{REPO}">{t['code']}</a><a href="{REPO}/wiki">wiki</a>{switch}</div></header>
 <div class="page">
-<nav class="top"><a class="name" href="{home}">{t['title']}</a><a href="{home}">{t['back']}</a><a href="{REPO}">{t['code']}</a><a href="{REPO}/wiki">wiki</a><a href="{other_link}">{t['other_name']}</a></nav>
 {body}
 <footer>{t['note']} MIT.</footer>
 </div>
@@ -96,12 +99,12 @@ for lang, chapters in CHAPTERS.items():
         content = re.sub(r'<pre lang="mermaid"[^>]*><code>(.*?)</code></pre>', r'<div class="mermaid">\1</div>', content, flags=re.S)
         content = re.sub(r'<div class="highlight highlight-source-mermaid"[^>]*><pre[^>]*>(.*?)</pre></div>',
                          lambda m: '<div class="mermaid">' + re.sub(r"</?span[^>]*>", "", m.group(1)) + "</div>", content, flags=re.S)
-        if demo:
-            content += f'<h2 class="hand">{t["try_"]}</h2>' + "".join(f'<div data-sketch="{d}"></div>' for d in demo)
+        play = (f'<section class="play"><h2 class="hand">{t["try_"]}</h2>' + "".join(f'<div data-sketch="{d}"></div>' for d in demo) + "</section>") if demo else ""
         before = f'<a href="{pages[i-1][0]}.html">← {t["prev"]}: {html.escape(pages[i-1][1])}</a>' if i else "<span></span>"
         after = f'<a href="{pages[i+1][0]}.html">{t["next"]}: {html.escape(pages[i+1][1])} →</a>' if i + 1 < len(pages) else "<span></span>"
-        body = (f'<article class="col"><h1>{html.escape(title)}</h1><p class="lede">{html.escape(summary)}</p>{content}'
-                f'<nav class="pager">{before}{after}</nav></article>')
+        nav = "".join(f'<a class="{"on" if s == slug else ""}" href="{s}.html">{html.escape(n)}</a>' for s, n, *_ in pages)
+        body = (f'<div class="chapter"><aside>{nav}</aside><article><h1>{html.escape(title)}</h1><p class="lede">{html.escape(summary)}</p>{content}'
+                f'<nav class="pager">{before}{after}</nav></article>{play}</div>')
         scripts = """
 <script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
 <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
@@ -112,13 +115,14 @@ for lang, chapters in CHAPTERS.items():
     def cover(root, folder):
         toc = "".join(f'<li><div><a href="{folder}{s}.html">{html.escape(n.split(". ", 1)[1])}</a><span>{html.escape(x)}</span></div></li>'
                       for s, n, x, *_ in pages)
-        return (f'<div class="col"><h1 class="shout">{t["shout"]}</h1>'
-                f'<p class="lede">{t["sub"]}</p><p>{t["hello"]}</p><p class="note aside">↙ {t["margin"]}</p><div data-sketch="sky"></div>'
+        return (f'<section class="masthead"><div><p class="kicker">{t["kicker"]}</p><h1>{t["shout"]}</h1></div>'
+                f'<div><p class="lede">{t["sub"]}</p><p>{t["hello"]}</p></div></section>'
+                f'<div data-sketch="sky"></div>'
                 f'<h2 class="hand">{t["chapters"]}</h2><ol class="toc">{toc}</ol>'
-                f'<figure class="photo"><img src="{root}assets/colonnade.png" alt=""><figcaption>{t["photo"]}</figcaption></figure>'
-                f'<h2 class="hand">{t["more"]}</h2><div data-sketch="march"></div><div data-sketch="island"></div>'
-                f'<h2 class="hand">{t["join"]}</h2><p>{t["join_text"]}</p>'
-                f'<p><a href="{REPO}/fork">fork</a> · <a href="{REPO}/issues/new">{t["issue"]}</a> · <a href="{REPO}/blob/main/CONTRIBUTING.md">{t["guide"]}</a></p></div>')
+                f'<h2 class="hand">{t["more"]}</h2><div class="two"><div data-sketch="march"></div><div data-sketch="island"></div></div>'
+                f'<div class="two"><figure class="photo"><img src="{root}assets/colonnade.png" alt=""><figcaption>{t["photo"]}</figcaption></figure>'
+                f'<div><h2 class="hand">{t["join"]}</h2><p>{t["join_text"]}</p>'
+                f'<p><a href="{REPO}/fork">fork</a> · <a href="{REPO}/issues/new">{t["issue"]}</a> · <a href="{REPO}/blob/main/CONTRIBUTING.md">{t["guide"]}</a></p></div></div>')
 
     write(f"{lang}/index.html", page(lang, t["title"], cover("../", ""), "../", f"../{t['other']}/index.html"))
     if lang == "en":

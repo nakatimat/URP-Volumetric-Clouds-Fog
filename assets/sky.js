@@ -4,7 +4,7 @@ Sketch.sketches.sky = host => {
   const { canvas, controls } = Sketch.lab(host,
     T("Seu céu, ao vivo", "Your sky, live"),
     T("Este céu é calculado pixel a pixel no seu navegador, com as mesmas contas do shader. Arraste no céu para mudar o sol de lugar.",
-      "This sky is computed pixel by pixel in your browser, with the same maths as the shader. Drag on the sky to move the sun."), 640, 340);
+      "This sky is computed pixel by pixel in your browser, with the same maths as the shader. Drag on the sky to move the sun."), 900, 500);
   const gl = canvas.getContext("webgl", { preserveDrawingBuffer: true });
   if (!gl) { host.querySelector("p").textContent = T("Seu navegador não tem WebGL.", "Your browser has no WebGL."); return; }
 
@@ -102,8 +102,16 @@ Sketch.sketches.sky = host => {
     { say: T("Agora esconda as listras sem aumentar os passos.", "Now hide the banding without adding steps."), done: () => sawStripes && jitter.on && steps.value < 14 },
   ]);
 
-  Sketch.drag(canvas, (x, y) => { sunX = (x - 320) / 340; sunY = Math.max(.02, (340 - y) / 340); changed(); });
+  Sketch.drag(canvas, (x, y) => { sunX = (x - canvas.width / 2) / canvas.height; sunY = Math.max(.02, (canvas.height - y) / canvas.height); changed(); });
+  // The picture takes whatever room the page gives it: its pixels follow, up to a width a laptop can still march.
+  function fit() {
+    if (!canvas.clientWidth) return;
+    const width = Math.min(1100, canvas.clientWidth), height = Math.round(width * canvas.clientHeight / canvas.clientWidth);
+    if (Math.abs(canvas.width - width) > 2 || Math.abs(canvas.height - height) > 2) { canvas.width = width; canvas.height = height; }
+  }
+  addEventListener("resize", () => tick());
   function tick() {
+    fit();
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform2f(u("size"), canvas.width, canvas.height);
     gl.uniform1f(u("time"), (performance.now() - start) / 1000);
