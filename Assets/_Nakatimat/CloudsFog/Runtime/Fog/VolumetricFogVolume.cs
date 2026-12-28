@@ -1,20 +1,10 @@
-using System;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 namespace Fog
 {
-    /// <summary>How big the picture of the fog is, compared with the screen. Smaller is cheaper.</summary>
-    public enum FogResolution { Quarter = 4, Half = 2, Full = 1 }
-
-    [Serializable]
-    public sealed class FogResolutionParameter : VolumeParameter<FogResolution>
-    {
-        public FogResolutionParameter(FogResolution value, bool overrideState = false) : base(value, overrideState) { }
-    }
-
-    // The settings of the volumetric fog, as a Volume override. The fog is raymarched from the camera to the scene, lit by the main light
+    // The settings of the volumetric fog, as a Volume override. The view is cut into cells that are lit and added up, lit by the main light
     // (with its shadows, which make the light shafts), the ambient light and, on Forward+, the point and spot lights.
     [VolumeComponentMenu("nakatimat/Volumetric Fog")]
     [VolumeRequiresRendererFeatures(typeof(VolumetricFogRendererFeature))]
@@ -33,7 +23,7 @@ namespace Fog
         public FloatParameter baseHeight = new FloatParameter(0f);
         [Tooltip("How fast the fog thins above the base height. 0 is the same fog at every altitude.")]
         public ClampedFloatParameter heightFalloff = new ClampedFloatParameter(0.15f, 0f, 2f);
-        [Tooltip("The fog is marched up to this distance, in metres.")]
+        [Tooltip("The fog is computed up to this distance, in metres.")]
         public MinFloatParameter maxDistance = new MinFloatParameter(100f, 1f);
 
         [Header("Light")]
@@ -68,8 +58,10 @@ namespace Fog
         public MinFloatParameter windSpeed = new MinFloatParameter(1f, 0f);
 
         [Header("Quality")]
-        public ClampedIntParameter steps = new ClampedIntParameter(64, 8, 128);
-        public FogResolutionParameter resolution = new FogResolutionParameter(FogResolution.Half);
+        [Tooltip("The size of a fog cell on screen, in pixels. Smaller is finer and slower.")]
+        public ClampedIntParameter cellSize = new ClampedIntParameter(6, 4, 16);
+        [Tooltip("How much of the fog of the frames before is kept. Higher is smoother and slower to react to changes.")]
+        public ClampedFloatParameter smoothing = new ClampedFloatParameter(0.93f, 0f, 0.97f);
 
         public bool IsActive()
         {

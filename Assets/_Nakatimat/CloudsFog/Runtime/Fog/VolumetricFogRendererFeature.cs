@@ -5,7 +5,7 @@ using UnityEngine.Rendering.Universal;
 namespace Fog
 {
     // Adds the volumetric fog to the renderer. It only does anything while a Volume with VolumetricFogVolume is on. Render Graph only.
-    [Tooltip("Adds raymarched volumetric fog.")]
+    [Tooltip("Adds volumetric fog.")]
     [DisallowMultipleRendererFeature("Volumetric Fog")]
     public sealed class VolumetricFogRendererFeature : ScriptableRendererFeature
     {
@@ -17,6 +17,14 @@ namespace Fog
         [HideInInspector]
         [SerializeField] private Texture3D noise;
 
+        [HideInInspector]
+        [SerializeField] private ComputeShader integrate;
+
+        [Tooltip("On: the fog is drawn before the transparent things, and their shaders add the fog of their own distance "
+            + "(FogTransparent.hlsl). Off: it is drawn over them, at the distance of what is behind; for scenes whose transparent "
+            + "shaders do not know the fog.")]
+        [SerializeField] private bool beforeTransparents = true;
+
         private Material material;
         private VolumetricFogPass pass;
 
@@ -24,6 +32,11 @@ namespace Fog
         {
 #if UNITY_EDITOR
             fogShader = Shader.Find(ShaderName);
+            foreach (string guid in UnityEditor.AssetDatabase.FindAssets("FogIntegrate t:ComputeShader"))
+            {
+                integrate = UnityEditor.AssetDatabase.LoadAssetAtPath<ComputeShader>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
+                break;
+            }
             foreach (string guid in UnityEditor.AssetDatabase.FindAssets("CloudsNoise3D t:Texture3D"))
             {
                 noise = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture3D>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
@@ -31,21 +44,24 @@ namespace Fog
             }
 #endif
             CoreUtils.Destroy(material);
+            pass?.Dispose();
             material = fogShader != null ? CoreUtils.CreateEngineMaterial(fogShader) : null;
             if (material != null)
             {
                 material.SetTexture("_FogNoise", noise);
             }
-            pass = new VolumetricFogPass(material);
+            pass = new VolumetricFogPass(material, integrate);
         }
 
         public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
         {
             CameraData cameraData = renderingData.cameraData;
+            // Each camera starts with no fog for the transparent things; the pass turns it on when it has drawn one.
+            Shader.SetGlobalFloat(VolumetricFogPass.TransparentOnId, 0f);
             // Overlay cameras clear the depth, so only the Base camera draws the fog.
             bool isCameraOk = cameraData.cameraType != CameraType.Preview && cameraData.cameraType != CameraType.Reflection
                 && !cameraData.camera.orthographic && cameraData.renderType == CameraRenderType.Base;
-            if (!isCameraOk || material == null)
+            if (!isCameraOk || material == null || integrate == null)
             {
                 return;
             }
@@ -55,6 +71,8 @@ namespace Fog
                 return;
             }
             pass.ConfigureInput(ScriptableRenderPassInput.Depth);
+            // One after "before transparents", so effects that draw solid surfaces at that moment are inside the fog too.
+            pass.renderPassEvent = beforeTransparents ? RenderPassEvent.BeforeRenderingTransparents + 1 : RenderPassEvent.BeforeRenderingPostProcessing;
             renderer.EnqueuePass(pass);
         }
 
@@ -62,6 +80,7 @@ namespace Fog
         {
             CoreUtils.Destroy(material);
             material = null;
+            pass?.Dispose();
             pass = null;
         }
     }

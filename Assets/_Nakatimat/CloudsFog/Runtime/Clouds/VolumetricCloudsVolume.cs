@@ -53,9 +53,9 @@ namespace Clouds
         [Tooltip("The size of the clouds, in metres: how far apart the big shapes are.")]
         public MinFloatParameter cloudSize = new MinFloatParameter(3000f, 100f);
         [Tooltip("How much the small shapes eat into the big ones. More looks more ragged.")]
-        public ClampedFloatParameter detail = new ClampedFloatParameter(0.5f, 0f, 1f);
+        public ClampedFloatParameter detail = new ClampedFloatParameter(0.65f, 0f, 1f);
         [Tooltip("The size of the small shapes compared with the big ones. Higher is finer.")]
-        public ClampedFloatParameter detailScale = new ClampedFloatParameter(6f, 1f, 16f);
+        public ClampedFloatParameter detailScale = new ClampedFloatParameter(10f, 1f, 16f);
 
         [Header("Wind")]
         [Tooltip("Where the wind blows the clouds to, in degrees: 0 is +Z, 90 is +X.")]
@@ -65,7 +65,7 @@ namespace Clouds
 
         [Header("Light")]
         [Tooltip("How bright the sun makes the clouds.")]
-        public ClampedFloatParameter sunIntensity = new ClampedFloatParameter(1.2f, 0f, 6f);
+        public ClampedFloatParameter sunIntensity = new ClampedFloatParameter(1.15f, 0f, 6f);
         [Tooltip("The clouds never get brighter than this; darker tones are untouched. Above 1 they can burn to white without tone mapping.")]
         public ClampedFloatParameter maxBrightness = new ClampedFloatParameter(0.95f, 0.2f, 4f);
         [Tooltip("Custom weather: how bright the sky light is inside the clouds.")]
@@ -78,6 +78,14 @@ namespace Clouds
         public ColorParameter lightTint = new ColorParameter(new Color(1f, 0.98f, 0.95f), true, false, true);
         [Tooltip("Custom weather: multiplied over the sky light in the clouds (the shadowed side).")]
         public ColorParameter shadowTint = new ColorParameter(new Color(0.9f, 0.93f, 1f), true, false, true);
+
+        [Header("Shadows")]
+        [Tooltip("How dark the shade of the clouds is on the ground and the fog. 0 turns it off.")]
+        public ClampedFloatParameter shadowStrength = new ClampedFloatParameter(0.7f, 0f, 1f);
+
+        [Tooltip("The size of the patches of shade, in metres. 0 makes them as big as the clouds, which is how the real sky does it; "
+            + "a small map needs smaller patches, or it is all in the sun or all in the shade.")]
+        public MinFloatParameter shadowSize = new MinFloatParameter(0f, 0f);
 
         [Header("Quality")]
         [Tooltip("Steps through the layer for each pixel. More is smoother and slower.")]

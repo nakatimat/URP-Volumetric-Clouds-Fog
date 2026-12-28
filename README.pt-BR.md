@@ -14,12 +14,15 @@ Nuvens e névoa volumétricas com raymarching para **Unity 6 (6000.3) + URP 17.3
 - Uma camada entre duas altitudes, iluminada pela luz principal e pela ambiente, então acompanha a hora do dia.
 - Climas (Clear, Fair, Cloudy, Overcast, Storm) com transição suave por código.
 - Aproximação de espalhamento múltiplo, borda prateada, vento e níveis de qualidade.
+- Formas arredondadas com erosão de detalhe, suavizadas entre quadros.
+- Sombras das nuvens que andam pelo chão e pela névoa.
 
 **Névoa**
 - Feixes de luz feitos pelas sombras da luz principal.
 - Luzes pontuais e spots brilham na névoa (Forward+).
 - Queda por altura, bancos de névoa que se movem e filtro que respeita a profundidade.
 - God rays opcionais em screen space, que somem atrás de objetos e nuvens.
+- Objetos transparentes recebem a névoa da própria distância.
 - `Max Brightness` impede que nuvens e névoa estourem no branco, com ou sem tonemapping.
 
 ## Instalar
@@ -51,12 +54,36 @@ Qualidade num menu gráfico:
 Clouds.CloudsQuality.Level = Clouds.CloudsQualityLevel.Medium;
 ```
 
+## Sombra das nuvens
+
+As nuvens sombreiam o chão e a névoa pelo cookie de luz do sol, então os materiais da URP e o terreno acompanham sozinhos. No Volume
+das nuvens, `Shadow Strength` define o quanto escurece (0 desliga) e `Shadow Size` o tamanho das manchas: 0 acompanha as nuvens do céu.
+Um mapa pequeno pode pedir nuvens menores (`Cloud Size`), ou manchas de tamanho próprio, que deixam de combinar com o céu.
+
+Shaders próprios leem com `SampleMainLightCookie(positionWS)` da URP e a keyword `_LIGHT_COOKIES`. Os light cookies precisam estar
+ligados no asset da URP. Um sol que já tenha um cookie seu não é alterado.
+
+## Névoa em objetos transparentes
+
+A névoa é desenhada antes dos objetos transparentes, e cada um soma a névoa da própria distância. Use os shaders
+`nakatimat/Fog/Particle` ou `nakatimat/Fog/Glass`, ou acrescente no seu, depois do `Core.hlsl` da URP:
+
+```hlsl
+#include "Assets/_Nakatimat/CloudsFog/Shaders/FogTransparent.hlsl"
+
+color.rgb = ApplyVolumetricFog(color.rgb, input.positionCS, input.positionWS);          // com alpha
+color.rgb = ApplyVolumetricFogAdditive(color.rgb, input.positionCS, input.positionWS);  // aditivo
+```
+
+Shader transparente sem isso não recebe névoa. Se a sua cena depende da névoa desenhada por cima deles, desligue
+`Before Transparents` na renderer feature Volumetric Fog.
+
 ## Limites
 
-- As nuvens só são vistas de baixo e não fazem sombra no chão.
-- Os feixes da névoa precisam de shadow maps: com Screen Space Shadows ligado não há feixes.
+- As nuvens só são vistas de baixo.
 - Luzes pontuais e spots na névoa precisam de Forward+ (ou Deferred+).
-- Objetos transparentes recebem a névoa do que está atrás deles.
+- Objetos transparentes só recebem névoa com shaders que a pedem.
+- A névoa precisa de suporte a compute shader.
 - Sem câmera ortográfica, sem Compatibility Mode, não testado em VR.
 
 ## Referências
@@ -67,6 +94,7 @@ Todo o código foi escrito para este projeto. Estas publicações e trabalhos gu
 - M. Wrenninge, C. Kulla, V. Lundqvist, *Oz: The Great and Volumetric*, SIGGRAPH 2013 (camadas de espalhamento múltiplo).
 - S. Hillaire, *Physically Based and Unified Volumetric Rendering in Frostbite*, SIGGRAPH 2015 (integração do espalhamento).
 - K. Mitchell, *Volumetric Light Scattering as a Post-Process*, GPU Gems 3, chapter 13 ([link](https://developer.nvidia.com/gpugems/gpugems3/part-ii-light-and-shadows/chapter-13-volumetric-light-scattering-post-process)) (god rays em screen space).
+- B. Wronski, *Volumetric Fog: Unified Compute Shader Based Solution to Atmospheric Scattering*, SIGGRAPH 2014 (névoa em células).
 - L. Henyey, J. Greenstein, *Diffuse radiation in the galaxy*, 1941 (função de fase).
 - S. Worley, *A Cellular Texture Basis Function*, SIGGRAPH 1996 (ruído celular).
 - J. Jimenez, *Next Generation Post Processing in Call of Duty: Advanced Warfare*, SIGGRAPH 2014 (interleaved gradient noise).

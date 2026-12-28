@@ -1,5 +1,14 @@
 # Novidades
 
+## [1.1.0] - 2026-12-27
+
+### Adicionado
+- Veja as sombras das nuvens passarem pelo seu mundo.
+- Ponha vidro e partículas na neblina, esfumados na distância certa.
+
+### Alterado
+- Conheça nuvens mais redondas e macias e uma névoa mais suave.
+
 ## [1.0.0] - 2026-12-27
 
 ### Adicionado

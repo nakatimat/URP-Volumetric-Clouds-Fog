@@ -1,10 +1,13 @@
 // Volumetric fog, drawn by VolumetricFogRendererFeature.
-// Pass 0 marches the view ray through the fog for every pixel of a smaller picture and stores the light it scatters to the eye (rgb) and
-// how much of the scene still shows (alpha). Passes 1 and 2 blur it, pass 3 lays it over the camera colour using the full depth.
-// Pass 4 (optional god rays) walks from each pixel toward the sun on screen and adds up the bright sky it crosses (Mitchell,
-// GPU Gems 3, chapter 13); pass 5 adds that picture to the camera colour.
-// Techniques (see the README): Beer-Lambert extinction, Henyey-Greenstein (1941) phase, energy conserving step integration
-// (Hillaire, 2015), Jimenez (2014) interleaved gradient noise.
+// The view is cut into a grid of cells ("froxels"): small tiles of the screen times 64 slices of depth, thin near the camera and
+// thick far away. The 64 slices are laid side by side in one 2D picture (8 x 8), so no compute shader is needed.
+//   Scatter    for each cell: how much fog there is and how much light it sends to the camera, mixed with the cell of the frames
+//              before (a different depth inside the cell every frame, so the accumulation sees more than one point).
+//   Integrate  for each cell: everything between the camera and the far side of the cell, added up.
+//   Composite  for each screen pixel: reads the integrated grid at the depth of the scene, so edges stay sharp.
+// The blur and god rays passes draw the screen space rays (Mitchell, GPU Gems 3, chapter 13).
+// Ideas (see the README): froxel volumetric fog (Wronski, 2014; Hillaire, 2015), Beer-Lambert extinction, Henyey-Greenstein
+// phase, Jimenez (2014) interleaved gradient noise. All code written for this project.
 Shader "Hidden/nakatimat/Fog/Volumetric Fog"
 {
     SubShader
@@ -34,32 +37,73 @@ Shader "Hidden/nakatimat/Fog/Volumetric Fog"
             return output;
         }
 
-        float4 _FogTextureSize;
+        // Set by anything that puts the camera where there is no air: the fog and its rays are not drawn.
+        float _AirEffectsOff;
+
+        #define FOG_SLICES 64
+        #define FOG_COLUMNS 8
+
+        float4 _FogGrid;       // tile width, tile height (cells), 0, 0
+        float4 _FogDepthRange; // near, far (view depth, metres)
+
+        // View depth of a point of the grid, s from 0 (near) to 1 (far): slices are thin near the camera.
+        float SliceDepth(float s)
+        {
+            return _FogDepthRange.x + (_FogDepthRange.y - _FogDepthRange.x) * s * s;
+        }
+
+        float DepthToSlice(float depth)
+        {
+            return sqrt(saturate((depth - _FogDepthRange.x) / (_FogDepthRange.y - _FogDepthRange.x)));
+        }
+
+        // Where a slice sits in the picture. uv is inside the slice; it is kept half a cell from the border, so neighbours do not mix.
+        float2 AtlasUV(float2 uv, int slice)
+        {
+            float2 inside = clamp(uv, 0.5 / _FogGrid.xy, 1.0 - 0.5 / _FogGrid.xy);
+            return (inside + float2((uint)slice % FOG_COLUMNS, (uint)slice / FOG_COLUMNS)) / FOG_COLUMNS;
+        }
+
+        // The cell of the grid this pixel of the atlas is: its place on screen and its slice.
+        void AtlasCell(float2 pixel, out float2 uv, out int slice)
+        {
+            uint2 cell = uint2(pixel);
+            uint2 size = uint2(_FogGrid.xy);
+            uint2 tile = cell / size;
+            slice = tile.y * FOG_COLUMNS + tile.x;
+            uv = (float2(cell % size) + 0.5) / _FogGrid.xy;
+        }
         ENDHLSL
 
         Pass
         {
-            Name "Fog March"
+            Name "Fog Scatter"
             Blend Off
 
             HLSLPROGRAM
             #pragma vertex Vert
-            #pragma fragment MarchFrag
+            #pragma fragment ScatterFrag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _LIGHT_COOKIES
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Random.hlsl"
-            #include "./SoftLimit.hlsl"
 
             float4 _FogAlbedo;
             float4 _FogShape;          // density, base height, height falloff, max distance
             float4 _FogLight;          // sun, ambient, local lights, anisotropy
-            float4 _FogNoiseSettings;  // amount, 1 / size, steps, brightness limit
+            float4 _FogNoiseSettings;  // amount, 1 / size, unused, brightness limit
             float4 _FogWind;           // metres travelled
             TEXTURE3D(_FogNoise);
             SAMPLER(sampler_linear_repeat);
+
+            TEXTURE2D(_FogHistory);
+            SAMPLER(sampler_linear_clamp);
+            float4x4 _FogPreviousViewProjection;
+            float _FogHistoryWeight;
+            float _FogFrame;
 
             // Henyey-Greenstein scaled by 4 PI, so light scattered evenly (g = 0) is 1. SoftLimit keeps the glow around the sun in range.
             float Phase(float cosine, float g)
@@ -90,6 +134,10 @@ Shader "Hidden/nakatimat/Fog/Volumetric Fog"
                     shadow = MainLightRealtimeShadow(TransformWorldToShadowCoord(positionWS));
                     shadow = lerp(shadow, 1.0, GetMainLightShadowFade(positionWS));
                 #endif
+                // Under a cloud the air is in its shade too.
+                #if defined(_LIGHT_COOKIES)
+                    sun.color *= SampleMainLightCookie(positionWS);
+                #endif
                 return sun.color * (shadow * Phase(dot(direction, sun.direction), _FogLight.w) * _FogLight.x);
             }
 
@@ -110,52 +158,63 @@ Shader "Hidden/nakatimat/Fog/Volumetric Fog"
                 return total * _FogLight.z;
             }
 
-            float4 MarchFrag(Varyings input) : SV_Target
+            // The history grid, read between two slices.
+            float4 SampleHistory(float2 uv, float s)
             {
-                float depth = SampleSceneDepth(input.uv);
-                #if !UNITY_REVERSED_Z
-                    depth = lerp(UNITY_NEAR_CLIP_VALUE, 1.0, depth);
-                #endif
-                float3 toScene = ComputeWorldSpacePosition(input.uv, depth, UNITY_MATRIX_I_VP) - _WorldSpaceCameraPos;
-                float sceneDistance = length(toScene);
-                float3 direction = toScene / max(sceneDistance, 0.0001);
-                float rayLength = min(sceneDistance, _FogShape.w);
+                float z = clamp(s * FOG_SLICES - 0.5, 0.0, FOG_SLICES - 1.0);
+                int low = (int)z;
+                int high = min(low + 1, FOG_SLICES - 1);
+                float4 a = SAMPLE_TEXTURE2D_LOD(_FogHistory, sampler_linear_clamp, AtlasUV(uv, low), 0);
+                float4 b = SAMPLE_TEXTURE2D_LOD(_FogHistory, sampler_linear_clamp, AtlasUV(uv, high), 0);
+                return lerp(a, b, z - low);
+            }
 
-                int steps = (int)_FogNoiseSettings.z;
-                float jitter = InterleavedGradientNoise(input.positionCS.xy, 0);
-                float3 ambient = max(SampleSH(float3(0, 0, 0)), 0.0) * _FogLight.y;
+            // rgb = light the fog of this cell sends to the camera per metre, a = how much fog there is per metre.
+            float4 ScatterFrag(Varyings input) : SV_Target
+            {
+                float2 uv;
+                int slice;
+                AtlasCell(input.uv * _FogGrid.xy * FOG_COLUMNS, uv, slice);
 
-                float3 scattered = 0.0;
-                float transmittance = 1.0;
-                [loop]
-                for (int i = 0; i < steps; i++)
+                float3 farPosition = ComputeWorldSpacePosition(uv, UNITY_RAW_FAR_CLIP_VALUE, UNITY_MATRIX_I_VP);
+                float3 direction = normalize(farPosition - _WorldSpaceCameraPos);
+                // Metres along this ray for each metre of view depth.
+                float stretch = 1.0 / max(dot(direction, -UNITY_MATRIX_V[2].xyz), 0.01);
+
+                // A different depth inside the cell every frame.
+                float jitter = _FogHistoryWeight > 0.0
+                    ? frac(InterleavedGradientNoise(input.positionCS.xy, 0) + _FogFrame * 0.618034)
+                    : 0.5;
+                float depth = SliceDepth((slice + jitter) / FOG_SLICES);
+                // And a different place across the cell, so shadow edges do not come out as steps of one cell.
+                float2 offset = _FogHistoryWeight > 0.0 ? frac(_FogFrame * float2(0.754878, 0.569840)) - 0.5 : 0.0;
+                float3 sampleFar = ComputeWorldSpacePosition(uv + offset / _FogGrid.xy, UNITY_RAW_FAR_CLIP_VALUE, UNITY_MATRIX_I_VP);
+                float3 sampleDirection = normalize(sampleFar - _WorldSpaceCameraPos);
+                float3 positionWS = _WorldSpaceCameraPos + sampleDirection * (depth * stretch);
+
+                float density = Density(positionWS);
+                float4 current = float4(0, 0, 0, density);
+                if (density > 0.0001)
                 {
-                    // Short steps near the camera, long ones far away.
-                    float a = (float)i / steps;
-                    float b = (float)(i + 1) / steps;
-                    float stepLength = rayLength * (b * b - a * a);
-                    float t = lerp(a * a, b * b, jitter) * rayLength;
-                    float3 positionWS = _WorldSpaceCameraPos + direction * t;
-
-                    float density = Density(positionWS);
-                    if (density <= 0.0001)
-                    {
-                        continue;
-                    }
-                    float3 light = ambient + MainLightAt(positionWS, direction);
+                    float3 light = max(SampleSH(float3(0, 0, 0)), 0.0) * _FogLight.y + MainLightAt(positionWS, sampleDirection);
                     if (_FogLight.z > 0.0)
                     {
-                        light += LocalLightsAt(positionWS, direction, input.uv);
+                        light += LocalLightsAt(positionWS, sampleDirection, uv);
                     }
-                    float stepTransmittance = exp(-density * stepLength);
-                    scattered += transmittance * (1.0 - stepTransmittance) * light * _FogAlbedo.rgb;
-                    transmittance *= stepTransmittance;
-                    if (transmittance < 0.01)
-                    {
-                        break;
-                    }
+                    current.rgb = light * _FogAlbedo.rgb * density;
                 }
-                return float4(SoftLimit(scattered, transmittance, _FogNoiseSettings.w), transmittance);
+
+                // The same cell in the last frame: where its centre was on screen and how deep.
+                float3 centre = _WorldSpaceCameraPos + direction * (SliceDepth((slice + 0.5) / FOG_SLICES) * stretch);
+                float previousDepth = mul(_FogPreviousViewProjection, float4(centre, 1.0)).w;
+                float2 previousUV = ComputeNormalizedDeviceCoordinates(centre, _FogPreviousViewProjection);
+                bool wasSeen = previousDepth > _FogDepthRange.x && previousDepth < _FogDepthRange.y
+                    && all(previousUV > 0.0) && all(previousUV < 1.0);
+                if (wasSeen && _FogHistoryWeight > 0.0)
+                {
+                    current = lerp(current, SampleHistory(previousUV, DepthToSlice(previousDepth)), _FogHistoryWeight);
+                }
+                return current;
             }
             ENDHLSL
         }
@@ -206,36 +265,33 @@ Shader "Hidden/nakatimat/Fog/Volumetric Fog"
             #pragma vertex Vert
             #pragma fragment CompositeFrag
 
-            TEXTURE2D(_FogTexture);
-            SAMPLER(sampler_point_clamp);
+            #include "./SoftLimit.hlsl"
 
-            // A 3x3 filter that hides the grain of the march and only mixes pixels at a similar depth.
+            TEXTURE2D(_FogTexture);
+            SAMPLER(sampler_linear_clamp);
+            float _FogMaxBrightness;
+
+            // The integrated grid holds, for each slice, the fog up to its far side.
+            float4 SampleSlice(float2 uv, int slice)
+            {
+                if (slice < 0)
+                {
+                    return float4(0, 0, 0, 1);
+                }
+                return SAMPLE_TEXTURE2D_LOD(_FogTexture, sampler_linear_clamp, AtlasUV(uv, slice), 0);
+            }
+
             float4 CompositeFrag(Varyings input) : SV_Target
             {
-                float centre = LinearEyeDepth(SampleSceneDepth(input.uv), _ZBufferParams);
-                float2 size = _FogTextureSize.xy;
-                float2 base = floor(input.uv * size) + 0.5;
-
-                float4 total = 0.0;
-                float totalWeight = 0.0;
-                [unroll]
-                for (int y = -1; y <= 1; y++)
+                if (_AirEffectsOff > 0.5)
                 {
-                    [unroll]
-                    for (int x = -1; x <= 1; x++)
-                    {
-                        float2 uv = (base + float2(x, y)) / size;
-                        float depth = LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams);
-                        float weight = (2.0 - abs(x)) * (2.0 - abs(y)) * exp(-abs(depth - centre) / (centre * 0.05));
-                        total += SAMPLE_TEXTURE2D(_FogTexture, sampler_point_clamp, uv) * weight;
-                        totalWeight += weight;
-                    }
+                    return float4(0, 0, 0, 1);
                 }
-                if (totalWeight < 0.001)
-                {
-                    return SAMPLE_TEXTURE2D(_FogTexture, sampler_point_clamp, input.uv);
-                }
-                return total / totalWeight;
+                float depth = LinearEyeDepth(SampleSceneDepth(input.uv), _ZBufferParams);
+                float z = DepthToSlice(min(depth, _FogDepthRange.y)) * FOG_SLICES - 1.0;
+                int low = (int)floor(z);
+                float4 fog = lerp(SampleSlice(input.uv, low), SampleSlice(input.uv, min(low + 1, FOG_SLICES - 1)), z - low);
+                return float4(SoftLimit(fog.rgb, fog.a, _FogMaxBrightness), fog.a);
             }
             ENDHLSL
         }
@@ -256,7 +312,7 @@ Shader "Hidden/nakatimat/Fog/Volumetric Fog"
             TEXTURE2D(_FogCloudsTexture);
             SAMPLER(sampler_linear_clamp);
 
-            #define RAY_SAMPLES 48
+            #define RAY_SAMPLES 32
 
             // How much sun light comes from this point of the screen: only the sky around the sun, less where a cloud is.
             float SunGlow(float2 uv, float2 sunUV)
@@ -283,6 +339,10 @@ Shader "Hidden/nakatimat/Fog/Volumetric Fog"
 
             float4 RaysFrag(Varyings input) : SV_Target
             {
+                if (_AirEffectsOff > 0.5)
+                {
+                    return 0.0;
+                }
                 Light sun = GetMainLight();
                 float3 sunPosition = _WorldSpaceCameraPos + sun.direction * 1000.0;
                 // Behind the camera there is no sun on screen to march toward.
@@ -337,5 +397,6 @@ Shader "Hidden/nakatimat/Fog/Volumetric Fog"
             }
             ENDHLSL
         }
+
     }
 }

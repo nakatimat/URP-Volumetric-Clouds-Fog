@@ -14,12 +14,15 @@ Raymarched volumetric clouds and volumetric fog for **Unity 6 (6000.3) + URP 17.
 - One cloud layer between two altitudes, lit by the main light and the ambient light, so it follows the time of day.
 - Weather presets (Clear, Fair, Cloudy, Overcast, Storm) with smooth transitions from code.
 - Multiple-scattering approximation, silver lining, wind, quality levels.
+- Rounded shapes with detail erosion, smoothed over frames.
+- Cloud shadows that drift over the ground and the fog.
 
 **Fog**
 - Light shafts from the main light's shadows.
 - Point and spot lights glow in the fog (Forward+).
 - Height falloff, drifting banks of fog, depth-aware filtering.
 - Optional screen space god rays that hide behind geometry and clouds.
+- Transparent objects receive the fog of their own distance.
 - `Max Brightness` keeps clouds and fog from burning to white, with or without tone mapping.
 
 ## Install
@@ -51,12 +54,36 @@ Quality from a graphics menu:
 Clouds.CloudsQuality.Level = Clouds.CloudsQualityLevel.Medium;
 ```
 
+## Cloud shadows
+
+The clouds shade the ground and the fog through the sun's light cookie, so URP's own materials and the terrain follow them by
+themselves. In the cloud Volume, `Shadow Strength` sets how dark (0 turns it off) and `Shadow Size` the size of the patches: 0 follows
+the clouds of the sky. A small map may need smaller clouds (`Cloud Size`), or patches of their own size that no longer match the sky.
+
+Custom shaders sample it with URP's `SampleMainLightCookie(positionWS)` and the `_LIGHT_COOKIES` keyword. Light cookies must be on in
+the URP asset. A sun that already has a cookie of yours is left alone.
+
+## Fog on transparent objects
+
+The fog is drawn before the transparent objects, and each one adds the fog of its own distance. Use the `nakatimat/Fog/Particle` or
+`nakatimat/Fog/Glass` shaders, or add it to yours, after URP's `Core.hlsl`:
+
+```hlsl
+#include "Assets/_Nakatimat/CloudsFog/Shaders/FogTransparent.hlsl"
+
+color.rgb = ApplyVolumetricFog(color.rgb, input.positionCS, input.positionWS);          // alpha blended
+color.rgb = ApplyVolumetricFogAdditive(color.rgb, input.positionCS, input.positionWS);  // additive
+```
+
+Transparent shaders without it get no fog. If your scene depends on the fog being drawn over them, turn `Before Transparents` off in
+the Volumetric Fog renderer feature.
+
 ## Limitations
 
-- Clouds are seen from below only, and do not cast shadows on the ground.
-- Fog shafts need shadow maps: with Screen Space Shadows enabled there are none.
+- Clouds are seen from below only.
 - Point and spot lights in the fog need Forward+ (or Deferred+).
-- Transparent objects get the fog of what is behind them.
+- Transparent objects get fog only with shaders that ask for it.
+- The fog needs compute shader support.
 - No orthographic cameras, no Compatibility Mode, not tested in VR.
 
 ## References
@@ -67,6 +94,7 @@ All code here was written for this project. These publications and works guided 
 - M. Wrenninge, C. Kulla, V. Lundqvist, *Oz: The Great and Volumetric*, SIGGRAPH 2013 (multiple-scattering octaves).
 - S. Hillaire, *Physically Based and Unified Volumetric Rendering in Frostbite*, SIGGRAPH 2015 (scattering integration).
 - K. Mitchell, *Volumetric Light Scattering as a Post-Process*, GPU Gems 3, chapter 13 ([link](https://developer.nvidia.com/gpugems/gpugems3/part-ii-light-and-shadows/chapter-13-volumetric-light-scattering-post-process)) (screen space god rays).
+- B. Wronski, *Volumetric Fog: Unified Compute Shader Based Solution to Atmospheric Scattering*, SIGGRAPH 2014 (froxel fog).
 - L. Henyey, J. Greenstein, *Diffuse radiation in the galaxy*, 1941 (phase function).
 - S. Worley, *A Cellular Texture Basis Function*, SIGGRAPH 1996 (cellular noise).
 - J. Jimenez, *Next Generation Post Processing in Call of Duty: Advanced Warfare*, SIGGRAPH 2014 (interleaved gradient noise).

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
@@ -15,12 +16,15 @@ namespace Clouds
         private const int MarchPass = 0;
         private const int BlurHorizontalPass = 1;
         private const int BlurVerticalPass = 2;
-        private const int CompositePass = 3;
+        private const int TemporalPass = 3;
+        private const int CompositePass = 5;
 
         private static readonly int CloudsTextureId = Shader.PropertyToID("_CloudsTexture");
+        private static readonly int HistoryTextureId = Shader.PropertyToID("_CloudsHistory");
         private static readonly int BlurSourceId = Shader.PropertyToID("_BlurSource");
 
         private readonly Material material;
+        private readonly Dictionary<Camera, FrameHistory> histories = new Dictionary<Camera, FrameHistory>();
         // The wind is added up here: speed times total time would make the clouds jump whenever the speed changes.
         private Vector3 windOffset;
         private float lastTime;
@@ -56,19 +60,49 @@ namespace Clouds
             descriptor.graphicsFormat = GraphicsFormat.R16G16B16A16_SFloat;
             TextureHandle clouds = UniversalRenderer.CreateRenderGraphTexture(renderGraph, descriptor, "_VolumetricClouds", false, FilterMode.Bilinear);
             TextureHandle blurred = UniversalRenderer.CreateRenderGraphTexture(renderGraph, descriptor, "_VolumetricCloudsBlur", false, FilterMode.Bilinear);
-            frameData.GetOrCreate<CloudsFrameData>().texture = clouds;
+
+            if (!histories.TryGetValue(cameraData.camera, out FrameHistory history))
+            {
+                history = new FrameHistory();
+                histories.Add(cameraData.camera, history);
+            }
+            history.Prepare(descriptor, "_Clouds");
+            Matrix4x4 viewProjection = GL.GetGPUProjectionMatrix(cameraData.GetProjectionMatrix(), true) * cameraData.GetViewMatrix();
+            material.SetMatrix("_CloudsPreviousViewProjection", history.ViewProjection);
+            material.SetVector("_CloudsWindDelta", windOffset - history.WindOffset);
+            // How much of the old picture is kept. None on the first frame.
+            material.SetFloat("_CloudsHistoryWeight", history.IsValid ? 0.92f : 0f);
+            material.SetFloat("_CloudsFrame", history.Frame % 32);
+
+            TextureHandle previous = renderGraph.ImportTexture(history.Previous);
+            TextureHandle accumulated = renderGraph.ImportTexture(history.Next);
+            frameData.GetOrCreate<CloudsFrameData>().texture = accumulated;
 
             TextureHandle depth = resourceData.cameraDepthTexture;
             FullscreenPass.Add(renderGraph, "Clouds March", material, MarchPass, clouds, AccessFlags.WriteAll, depth);
             FullscreenPass.Add(renderGraph, "Clouds Blur H", material, BlurHorizontalPass, blurred, AccessFlags.WriteAll, depth, clouds, BlurSourceId);
             FullscreenPass.Add(renderGraph, "Clouds Blur V", material, BlurVerticalPass, clouds, AccessFlags.WriteAll, depth, blurred, BlurSourceId);
+            // The blurred picture of this frame is mixed with the moved picture of the frames before.
+            material.SetTexture(HistoryTextureId, history.Previous);
+            FullscreenPass.Add(renderGraph, "Clouds Temporal", material, TemporalPass, accumulated, AccessFlags.WriteAll, depth, clouds, BlurSourceId,
+                previous);
             // Blended onto what the camera has drawn so far, so no copy of the whole screen is needed.
             FullscreenPass.Add(renderGraph, "Clouds Composite", material, CompositePass, resourceData.activeColorTexture, AccessFlags.ReadWrite,
-                depth, clouds, CloudsTextureId);
+                depth, accumulated, CloudsTextureId);
+            history.Commit(viewProjection, windOffset);
+        }
+
+        public void Dispose()
+        {
+            foreach (FrameHistory history in histories.Values)
+            {
+                history.Release();
+            }
+            histories.Clear();
         }
 
         // Everything the shader needs, taken from the Volume and turned into the units the shader uses.
-        private void SetMaterialProperties(VolumetricCloudsVolume volume, CloudsQuality.Limits limits, int divisor)
+        internal void SetMaterialProperties(VolumetricCloudsVolume volume, CloudsQuality.Limits limits, int divisor)
         {
             // The weather (a set of numbers, or the Volume's own when it is Custom) decides these; everything else comes from the Volume.
             CloudsWeatherValues weather = volume.EffectiveWeather();

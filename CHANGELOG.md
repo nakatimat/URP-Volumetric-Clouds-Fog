@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.0] - 2026-12-27
+
+### Added
+- Watch cloud shadows drift across your world.
+- Put glass and particles in the mist, hazed at the right distance.
+
+### Changed
+- Meet rounder, softer clouds and a smoother fog.
+
 ## [1.0.0] - 2026-12-27
 
 ### Added

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Clouds;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
@@ -7,35 +8,55 @@ using UnityEngine.Rendering.Universal;
 
 namespace Fog
 {
-    // Two steps: the fog is marched into a smaller picture (rgb = light sent to the eye, alpha = how much of the scene still shows), then
-    // that picture is filtered and laid over the camera colour, using the full resolution depth so it does not bleed over edges.
+    // The fog grid (see the shader): scatter and light each cell, add the cells up front to back, then read the result at every
+    // screen pixel. The lit cells of the last frame are kept per camera and mixed in, which removes the grain.
     internal sealed class VolumetricFogPass : ScriptableRenderPass
     {
-        private const int MarchPass = 0;
+        private const int ScatterPass = 0;
         private const int BlurHorizontalPass = 1;
         private const int BlurVerticalPass = 2;
         private const int CompositePass = 3;
         private const int RaysMarchPass = 4;
         private const int RaysAddPass = 5;
+        // The slices are laid out 8 x 8 in one picture.
+        private const int Columns = 8;
         // The rays are soft, so a quarter size picture is enough.
         private const int RaysDivisor = 4;
 
         private static readonly int FogTextureId = Shader.PropertyToID("_FogTexture");
         private static readonly int RaysTextureId = Shader.PropertyToID("_FogRaysTexture");
         private static readonly int CloudsTextureId = Shader.PropertyToID("_FogCloudsTexture");
+        private static readonly int HistoryTextureId = Shader.PropertyToID("_FogHistory");
+        private static readonly int AirEffectsOffId = Shader.PropertyToID("_AirEffectsOff");
         private static readonly int BlurSourceId = Shader.PropertyToID("_BlurSource");
 
+        private static readonly int TransparentTextureId = Shader.PropertyToID("_VolumetricFogForTransparents");
+        private static readonly int TransparentGridId = Shader.PropertyToID("_VolumetricFogGrid");
+        private static readonly int TransparentRangeId = Shader.PropertyToID("_VolumetricFogRange");
+        internal static readonly int TransparentOnId = Shader.PropertyToID("_VolumetricFogOn");
+
         private readonly Material material;
+        private readonly ComputeShader integrate;
+
+        private sealed class IntegrateData
+        {
+            public ComputeShader compute;
+            public TextureHandle scatter;
+            public TextureHandle integrated;
+            public Vector4 grid, depthRange, frustum;
+            public float maxBrightness;
+            public int width, height;
+        }
+        private readonly Dictionary<Camera, FrameHistory> histories = new Dictionary<Camera, FrameHistory>();
         // The wind is added up here: speed times total time would make the fog jump whenever the speed changes.
         private Vector3 windOffset;
         private float lastTime;
 
-        public VolumetricFogPass(Material material)
+        public VolumetricFogPass(Material material, ComputeShader integrate)
         {
             this.material = material;
+            this.integrate = integrate;
             profilingSampler = new ProfilingSampler("Volumetric Fog");
-            // After the transparent things, so they are inside the fog too (they take the depth of what is behind them).
-            renderPassEvent = RenderPassEvent.BeforeRenderingPostProcessing;
         }
 
         public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData)
@@ -47,22 +68,97 @@ namespace Fog
             {
                 return;
             }
+            // Something put this camera where there is no air: skip the whole work, not only its result.
+            if (Shader.GetGlobalFloat(AirEffectsOffId) > 0.5f)
+            {
+                return;
+            }
 
-            int divisor = (int)volume.resolution.value;
-            RenderTextureDescriptor descriptor = SmallDescriptor(cameraData, divisor);
-            SetMaterialProperties(volume, descriptor.width, descriptor.height);
-            TextureHandle fog = UniversalRenderer.CreateRenderGraphTexture(renderGraph, descriptor, "_VolumetricFog", false, FilterMode.Point);
-            TextureHandle blurred = UniversalRenderer.CreateRenderGraphTexture(renderGraph, descriptor, "_VolumetricFogBlur", false, FilterMode.Point);
+            if (!histories.TryGetValue(cameraData.camera, out FrameHistory history))
+            {
+                history = new FrameHistory();
+                histories.Add(cameraData.camera, history);
+            }
+
+            RenderTextureDescriptor target = cameraData.cameraTargetDescriptor;
+            int tileWidth = Mathf.Clamp(target.width / volume.cellSize.value, 32, 320);
+            int tileHeight = Mathf.Clamp(target.height / volume.cellSize.value, 18, 200);
+            RenderTextureDescriptor atlas = SmallDescriptor(cameraData, 1);
+            atlas.width = tileWidth * Columns;
+            atlas.height = tileHeight * Columns;
+            history.Prepare(atlas, "_Fog");
+
+            SetMaterialProperties(volume);
+            material.SetVector("_FogGrid", new Vector4(tileWidth, tileHeight, 0f, 0f));
+            float near = cameraData.camera.nearClipPlane;
+            material.SetVector("_FogDepthRange", new Vector4(near, Mathf.Max(volume.maxDistance.value, near + 1f), 0f, 0f));
+            material.SetMatrix("_FogPreviousViewProjection", history.ViewProjection);
+            material.SetFloat("_FogHistoryWeight", history.IsValid ? volume.smoothing.value : 0f);
+            material.SetFloat("_FogFrame", history.Frame % 64);
+            material.SetTexture(HistoryTextureId, history.Previous);
+
+            TextureHandle previous = renderGraph.ImportTexture(history.Previous);
+            TextureHandle scatter = renderGraph.ImportTexture(history.Next);
+            atlas.enableRandomWrite = true;
+            TextureHandle integrated = UniversalRenderer.CreateRenderGraphTexture(renderGraph, atlas, "_VolumetricFog", false, FilterMode.Bilinear);
 
             TextureHandle depth = resourceData.cameraDepthTexture;
-            FullscreenPass.Add(renderGraph, "Fog March", material, MarchPass, fog, AccessFlags.WriteAll, depth);
-            Blur(renderGraph, "Fog Blur", fog, blurred, depth);
+            FullscreenPass.Add(renderGraph, "Fog Scatter", material, ScatterPass, scatter, AccessFlags.WriteAll, depth, alsoRead: previous);
+            Matrix4x4 projection = cameraData.GetProjectionMatrix();
+            RecordIntegrate(renderGraph, scatter, integrated, tileWidth, tileHeight,
+                new Vector4(near, Mathf.Max(volume.maxDistance.value, near + 1f), 0f, 0f),
+                new Vector4(1f / projection.m00, 1f / projection.m11, 0f, 0f), volume.maxBrightness.value);
             FullscreenPass.Add(renderGraph, "Fog Composite", material, CompositePass, resourceData.activeColorTexture, AccessFlags.ReadWrite,
-                depth, fog, FogTextureId);
+                depth, integrated, FogTextureId);
+            Matrix4x4 viewProjection = GL.GetGPUProjectionMatrix(cameraData.GetProjectionMatrix(), true) * cameraData.GetViewMatrix();
+            history.Commit(viewProjection, Vector3.zero);
 
             if (volume.godRaysIntensity.value > 0f)
             {
                 RecordGodRays(renderGraph, frameData, volume);
+            }
+        }
+
+        public void Dispose()
+        {
+            foreach (FrameHistory history in histories.Values)
+            {
+                history.Release();
+            }
+            histories.Clear();
+        }
+
+        private void RecordIntegrate(RenderGraph renderGraph, TextureHandle scatter, TextureHandle integrated, int tileWidth, int tileHeight,
+            Vector4 depthRange, Vector4 frustum, float maxBrightness)
+        {
+            using (IComputeRenderGraphBuilder builder = renderGraph.AddComputePass("Fog Integrate", out IntegrateData data, profilingSampler))
+            {
+                data.compute = integrate;
+                data.scatter = scatter;
+                data.integrated = integrated;
+                data.grid = new Vector4(tileWidth, tileHeight, 0f, 0f);
+                data.depthRange = depthRange;
+                data.frustum = frustum;
+                data.maxBrightness = maxBrightness;
+                data.width = (tileWidth + 7) / 8;
+                data.height = (tileHeight + 7) / 8;
+                builder.UseTexture(scatter);
+                builder.UseTexture(integrated, AccessFlags.Write);
+                // Left for the transparent things, which are drawn after and add the fog of their own distance (FogTransparent.hlsl).
+                builder.SetGlobalTextureAfterPass(integrated, TransparentTextureId);
+                builder.AllowGlobalStateModification(true);
+                builder.SetRenderFunc(static (IntegrateData passData, ComputeGraphContext context) =>
+                {
+                    context.cmd.SetComputeVectorParam(passData.compute, "_FogGrid", passData.grid);
+                    context.cmd.SetComputeVectorParam(passData.compute, "_FogDepthRange", passData.depthRange);
+                    context.cmd.SetComputeVectorParam(passData.compute, "_FogFrustum", passData.frustum);
+                    context.cmd.SetComputeTextureParam(passData.compute, 0, "_FogScatter", passData.scatter);
+                    context.cmd.SetComputeTextureParam(passData.compute, 0, "_FogIntegrated", passData.integrated);
+                    context.cmd.DispatchCompute(passData.compute, 0, passData.width, passData.height, 1);
+                    context.cmd.SetGlobalVector(TransparentGridId, new Vector4(passData.grid.x, passData.grid.y, passData.maxBrightness, 0f));
+                    context.cmd.SetGlobalVector(TransparentRangeId, passData.depthRange);
+                    context.cmd.SetGlobalFloat(TransparentOnId, 1f);
+                });
             }
         }
 
@@ -102,7 +198,7 @@ namespace Fog
             return descriptor;
         }
 
-        private void SetMaterialProperties(VolumetricFogVolume volume, int width, int height)
+        private void SetMaterialProperties(VolumetricFogVolume volume)
         {
             float angle = volume.windDirection.value * Mathf.Deg2Rad;
             float elapsed = Mathf.Max(0f, Time.time - lastTime);
@@ -112,9 +208,9 @@ namespace Fog
             material.SetColor("_FogAlbedo", volume.color.value);
             material.SetVector("_FogShape", new Vector4(volume.density.value, volume.baseHeight.value, volume.heightFalloff.value, volume.maxDistance.value));
             material.SetVector("_FogLight", new Vector4(volume.sunIntensity.value, volume.ambientIntensity.value, volume.localLightsIntensity.value, volume.anisotropy.value));
-            material.SetVector("_FogNoiseSettings", new Vector4(volume.noiseAmount.value, 1f / volume.noiseSize.value, volume.steps.value, volume.maxBrightness.value));
+            material.SetVector("_FogNoiseSettings", new Vector4(volume.noiseAmount.value, 1f / volume.noiseSize.value, 0f, volume.maxBrightness.value));
+            material.SetFloat("_FogMaxBrightness", volume.maxBrightness.value);
             material.SetVector("_FogWind", windOffset);
-            material.SetVector("_FogTextureSize", new Vector4(width, height, 0f, 0f));
         }
     }
 }

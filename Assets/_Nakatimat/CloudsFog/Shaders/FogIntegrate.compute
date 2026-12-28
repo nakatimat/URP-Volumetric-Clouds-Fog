@@ -1,0 +1,44 @@
+// Adds the fog cells up from the camera outwards. One thread walks one column of cells once, so each cell is read a single time
+// (a pixel shader has to start over from the camera for every cell).
+#pragma kernel Integrate
+
+#define FOG_SLICES 64
+#define FOG_COLUMNS 8
+
+Texture2D<float4> _FogScatter;          // rgb = light per metre, a = fog per metre (8 x 8 slices side by side)
+RWTexture2D<float4> _FogIntegrated;     // rgb = light reaching the camera, a = how much shows through
+float4 _FogGrid;                        // tile width, tile height (cells)
+float4 _FogDepthRange;                  // near, far (view depth, metres)
+float4 _FogFrustum;                     // tangent of half the view angle, across and up
+
+float SliceDepth(float s)
+{
+    return _FogDepthRange.x + (_FogDepthRange.y - _FogDepthRange.x) * s * s;
+}
+
+[numthreads(8, 8, 1)]
+void Integrate(uint3 id : SV_DispatchThreadID)
+{
+    uint2 size = uint2(_FogGrid.xy);
+    if (any(id.xy >= size))
+    {
+        return;
+    }
+    float2 uv = (id.xy + 0.5) / _FogGrid.xy;
+    // Metres along the ray of this cell for each metre of view depth.
+    float stretch = length(float3((uv * 2.0 - 1.0) * _FogFrustum.xy, 1.0));
+
+    float3 light = 0.0;
+    float transmittance = 1.0;
+    for (uint i = 0; i < FOG_SLICES; i++)
+    {
+        uint2 at = uint2(i % FOG_COLUMNS, i / FOG_COLUMNS) * size + id.xy;
+        float4 scatter = _FogScatter[at];
+        float stepLength = (SliceDepth((i + 1.0) / FOG_SLICES) - SliceDepth((float)i / FOG_SLICES)) * stretch;
+        float stepTransmittance = exp(-scatter.a * stepLength);
+        // Energy conserving: the light made inside the step is dimmed by the step itself (Hillaire, 2015).
+        light += transmittance * (1.0 - stepTransmittance) * scatter.rgb / max(scatter.a, 0.00001);
+        transmittance *= stepTransmittance;
+        _FogIntegrated[at] = float4(light, transmittance);
+    }
+}

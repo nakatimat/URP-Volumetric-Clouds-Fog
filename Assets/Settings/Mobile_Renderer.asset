@@ -15,6 +15,7 @@ MonoBehaviour:
   m_Active: 1
   fogShader: {fileID: 4800000, guid: 982b238888cc89d419f3f2233d071793, type: 3}
   noise: {fileID: 11700000, guid: 23b45e33f40cb4e4e9af4fb0a16d1641, type: 2}
+  integrate: {fileID: 7200000, guid: b20b52f2a175f92418f654d895bcd8c8, type: 3}
 --- !u!114 &-1190751567106202913
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -29,7 +30,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: CloudsFog.Runtime::Clouds.VolumetricCloudsRendererFeature
   m_Active: 1
   cloudsShader: {fileID: 4800000, guid: 1a52b53a9bd608d46baeb0f1e9ba7103, type: 3}
-  cloudsNoise: {fileID: 11700000, guid: 23b45e33f40cb4e4e9af4fb0a16d1641, type: 2}
+  shapeNoise: {fileID: 11700000, guid: 37318c6ebace67c46a6465206e050c81, type: 2}
+  detailNoise: {fileID: 11700000, guid: b95e9c2f6e3d00e48a0e024400ca9217, type: 2}
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0

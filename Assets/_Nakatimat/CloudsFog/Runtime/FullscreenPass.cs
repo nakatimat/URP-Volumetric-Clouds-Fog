@@ -17,7 +17,8 @@ namespace Clouds
 
         /// <summary>Draws a pass of the material. If there is a source, the shader sees it under the given name.</summary>
         public static void Add(RenderGraph renderGraph, string name, Material material, int shaderPass, TextureHandle target, AccessFlags access,
-            TextureHandle depth, TextureHandle source = default, int sourceId = 0)
+            TextureHandle depth, TextureHandle source = default, int sourceId = 0,
+            TextureHandle alsoRead = default)
         {
             using (IRasterRenderGraphBuilder builder = renderGraph.AddRasterRenderPass(name, out Data data))
             {
@@ -34,6 +35,11 @@ namespace Clouds
                 {
                     builder.UseTexture(source);
                     builder.AllowGlobalStateModification(true);
+                }
+                // A texture the material already has, declared so the graph knows it is read.
+                if (alsoRead.IsValid())
+                {
+                    builder.UseTexture(alsoRead);
                 }
                 builder.SetRenderFunc(static (Data passData, RasterGraphContext context) =>
                 {
