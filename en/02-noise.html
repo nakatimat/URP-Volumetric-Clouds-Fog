@@ -5,7 +5,7 @@
 <title>2. Noise · Clouds and fog in URP, a notebook</title>
 <meta name="description" content="Notes on how we made volumetric clouds and fog for Unity 6, with sketches you can poke.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400&family=Shantell+Sans:wght@400;700&family=IBM+Plex+Mono&display=swap">
-<link rel="stylesheet" href="../assets/style.css?v=b5edccee">
+<link rel="stylesheet" href="../assets/style.css?v=05492694">
 </head>
 <body>
 <header class="bar"><div><a class="name" href="../index.html">Clouds and fog in URP, a notebook</a><a href="../index.html">all pages</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">code</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">wiki</a><div class="lang" aria-label="language"><b>English</b><a href="../pt/02-ruidos.html" hreflang="pt">Português</a></div></div></header>
@@ -21,9 +21,10 @@ editor, and stored in 3D textures that tile in all directions. At run time the s
 <strong>Cellular noise (Worley, 1996):</strong> distance to the nearest random point. Inverted, it gives round puffs, the cauliflower of clouds.</li>
 </ul>
 <p>The main shape (<code>CloudsShape3D</code>, 128³) is fBm with its floor raised by the cells, the <strong>Perlin-Worley</strong> of Schneider (2015):</p>
-<div class="highlight highlight-source-cs"><pre><span class="pl-smi">float</span> <span class="pl-s1">billows</span> <span class="pl-c1">=</span> <span class="pl-s1">Fbm</span><span class="pl-kos">(</span><span class="pl-s1">p</span><span class="pl-kos">,</span> <span class="pl-c1">4</span><span class="pl-kos">,</span> <span class="pl-c1">4</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
-<span class="pl-smi">float</span> <span class="pl-s1">cells</span> <span class="pl-c1">=</span> <span class="pl-kos">(</span><span class="pl-c1">1f</span> <span class="pl-c1">-</span> <span class="pl-s1">Worley</span><span class="pl-kos">(</span><span class="pl-s1">p</span><span class="pl-kos">,</span> <span class="pl-c1">4</span><span class="pl-kos">)</span><span class="pl-kos">)</span> <span class="pl-c1">*</span> <span class="pl-c1">0.625f</span> <span class="pl-c1">+</span> <span class="pl-kos">(</span><span class="pl-c1">1f</span> <span class="pl-c1">-</span> <span class="pl-s1">Worley</span><span class="pl-kos">(</span><span class="pl-s1">p</span><span class="pl-kos">,</span> <span class="pl-c1">8</span><span class="pl-kos">)</span><span class="pl-kos">)</span> <span class="pl-c1">*</span> <span class="pl-c1">0.25f</span> <span class="pl-c1">+</span> <span class="pl-kos">(</span><span class="pl-c1">1f</span> <span class="pl-c1">-</span> <span class="pl-s1">Worley</span><span class="pl-kos">(</span><span class="pl-s1">p</span><span class="pl-kos">,</span> <span class="pl-c1">16</span><span class="pl-kos">)</span><span class="pl-kos">)</span> <span class="pl-c1">*</span> <span class="pl-c1">0.125f</span><span class="pl-kos">;</span>
-<span class="pl-k">return</span> <span class="pl-s1">Mathf</span><span class="pl-kos">.</span><span class="pl-en">InverseLerp</span><span class="pl-kos">(</span><span class="pl-s1">cells</span> <span class="pl-c1">-</span> <span class="pl-c1">1f</span><span class="pl-kos">,</span> <span class="pl-c1">1f</span><span class="pl-kos">,</span> <span class="pl-s1">billows</span><span class="pl-kos">)</span><span class="pl-kos">;</span></pre></div>
+<pre lang="csharp"><code>float billows = Fbm(p, 4, 4);
+float cells = (1f - Worley(p, 4)) * 0.625f + (1f - Worley(p, 8)) * 0.25f + (1f - Worley(p, 16)) * 0.125f;
+return Mathf.InverseLerp(cells - 1f, 1f, billows);
+</code></pre>
 <p>The detail (<code>CloudsDetail3D</code>, 32³) is small cellular noise used to <strong>eat into the edges</strong>. The fog has its own texture,
 <code>CloudsNoise3D</code> (64³).</p>
 <div class="markdown-heading"><h2 class="heading-element">The equalisation trick</h2><a id="user-content-the-equalisation-trick" class="anchor" aria-label="Permalink: The equalisation trick" href="#the-equalisation-trick"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
@@ -31,18 +32,19 @@ editor, and stored in 3D textures that tile in all directions. At run time the s
 range and then change everything at once.</p>
 <p>The fix is to <strong>equalise</strong>: sort all values and replace each by its rank. After that every value from 0 to 1 is equally common, and
 "coverage" means <strong>a share of the sky</strong>.</p>
-<div class="highlight highlight-source-cs"><pre><span class="pl-s1">System</span><span class="pl-kos">.</span><span class="pl-s1">Array</span><span class="pl-kos">.</span><span class="pl-en">Sort</span><span class="pl-kos">(</span><span class="pl-s1">sorted</span><span class="pl-kos">,</span> <span class="pl-s1">order</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
-<span class="pl-k">for</span> <span class="pl-kos">(</span><span class="pl-smi">int</span> <span class="pl-s1">rank</span> <span class="pl-c1">=</span> <span class="pl-c1">0</span><span class="pl-kos">;</span> <span class="pl-s1">rank</span> <span class="pl-c1">&lt;</span> <span class="pl-s1">order</span><span class="pl-kos">.</span><span class="pl-s1">Length</span><span class="pl-kos">;</span> <span class="pl-s1">rank</span><span class="pl-c1">++</span><span class="pl-kos">)</span>
-<span class="pl-kos">{</span>
-    <span class="pl-s1">bytes</span><span class="pl-kos">[</span><span class="pl-s1">order</span><span class="pl-kos">[</span><span class="pl-s1">rank</span><span class="pl-kos">]</span><span class="pl-kos">]</span> <span class="pl-c1">=</span> <span class="pl-kos">(</span><span class="pl-smi">byte</span><span class="pl-kos">)</span><span class="pl-kos">(</span><span class="pl-s1">rank</span> <span class="pl-c1">*</span> <span class="pl-c1">256L</span> <span class="pl-c1">/</span> <span class="pl-s1">order</span><span class="pl-kos">.</span><span class="pl-s1">Length</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
-<span class="pl-kos">}</span></pre></div>
+<pre lang="csharp"><code>System.Array.Sort(sorted, order);
+for (int rank = 0; rank &lt; order.Length; rank++)
+{
+    bytes[order[rank]] = (byte)(rank * 256L / order.Length);
+}
+</code></pre>
 <div class="markdown-heading"><h2 class="heading-element">Mip levels</h2><a id="user-content-mip-levels" class="anchor" aria-label="Permalink: Mip levels" href="#mip-levels"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
 <p>The texture keeps smaller versions. Far away the shader reads a smaller one; without it the horizon sparkles, because one march step
 jumps over many details.</p>
 <nav class="pager"><a href="01-overview.html">← before: 1. Overview</a><a href="03-clouds.html">next: 3. Clouds →</a></nav></article><section class="play"><h2 class="hand">Now you try</h2><div data-sketch="worley"></div><div data-sketch="coverage"></div></section></div>
 <footer>Effects in the style of HDRP, written for URP. No HDRP code; not affiliated with Unity. MIT.</footer>
 </div>
-<script src="../assets/draw.js?v=dbb39719"></script><script src="../assets/sky.js?v=2590a771"></script><script src="../assets/sketches.js?v=1c5de1a9"></script>
+<script src="../assets/draw.js?v=cc25734d"></script><script src="../assets/sky.js?v=e1283b13"></script><script src="../assets/sketches.js?v=c4b947e5"></script>
 <script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
 <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
 <script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"neutral", look:"handDrawn", fontFamily:"Shantell Sans"});</script>

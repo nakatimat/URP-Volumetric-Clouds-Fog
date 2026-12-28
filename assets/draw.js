@@ -37,13 +37,18 @@ window.Sketch = (() => {
     const canvas = host.querySelector("canvas"), controls = host.querySelector(".controls");
     return { host, canvas, controls };
   }
+  function once(change) {
+    let waiting = false;
+    return () => { if (waiting) return; waiting = true; requestAnimationFrame(() => { waiting = false; change(); }); };
+  }
   function range(controls, name, min, max, value, step, show, change) {
+    const later = once(change);
     const label = document.createElement("label");
     label.innerHTML = `<span>${name}</span><output></output><input type="range" min="${min}" max="${max}" step="${step}" value="${value}">`;
     controls.appendChild(label);
     const input = label.querySelector("input"), out = label.querySelector("output");
     const update = () => { out.textContent = show(+input.value); };
-    input.addEventListener("input", () => { update(); change(); });
+    input.addEventListener("input", () => { update(); later(); });
     update();
     return { get value() { return +input.value; }, set value(v) { input.value = v; update(); } };
   }
@@ -55,6 +60,13 @@ window.Sketch = (() => {
     const input = label.querySelector("input");
     input.addEventListener("change", change);
     return { get on() { return input.checked; }, set on(v) { input.checked = v; } };
+  }
+  // A line of numbers under the drawing: real text, so it wraps instead of landing on top of the sketch.
+  function readout(host) {
+    const line = document.createElement("div");
+    line.className = "readout";
+    host.querySelector("canvas").after(line);
+    return (...parts) => (line.innerHTML = parts.map(([words, tone]) => `<span class="${tone || ""}">${words}</span>`).join(""));
   }
   // Where the pointer is, in the canvas's own pixels; calls move while the button or finger is down.
   function drag(canvas, move) {
@@ -76,7 +88,12 @@ window.Sketch = (() => {
   const sketches = {};
   addEventListener("DOMContentLoaded", async () => {
     await (document.fonts ? document.fonts.ready : 0);
-    document.querySelectorAll("[data-sketch]").forEach(el => sketches[el.dataset.sketch] && sketches[el.dataset.sketch](el));
+    const build = el => sketches[el.dataset.sketch] && sketches[el.dataset.sketch](el);
+    const near = new IntersectionObserver(entries => entries.forEach(e => {
+      if (!e.isIntersecting) return;
+      near.unobserve(e.target); e.target.style.minHeight = ""; build(e.target);
+    }), { rootMargin: "500px" });
+    document.querySelectorAll("[data-sketch]").forEach(el => { el.style.minHeight = "420px"; near.observe(el); });
   });
-  return { T, line, circle, text, lab, range, check, drag, quests, sketches };
+  return { T, line, circle, text, lab, range, check, drag, quests, readout, sketches };
 })();

@@ -1,6 +1,6 @@
 // The pencil sketches that can be played with.
 (() => {
-  const { T, line, circle, text, lab, range, check, drag, quests, sketches } = Sketch;
+  const { T, line, circle, text, lab, range, check, drag, quests, readout, sketches } = Sketch;
   const INK = "#23201b", RED = "#b23a24", BLUE = "#1d4f80", SOFT = "#6a6255", PAPER = "#fbf8f0";
   const clear = g => { g.fillStyle = PAPER; g.fillRect(0, 0, g.canvas.width, g.canvas.height); };
   const hash = (x, y) => { let n = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
@@ -15,6 +15,7 @@
     const g = canvas.getContext("2d");
     const blobs = [[300, 140, 70], [360, 125, 62], [252, 160, 48], [415, 160, 46], [335, 165, 60]];
     let eye = [110, 325], sun = [560, 50], grabbed = eye;
+    const say = readout(host);
     const density = (x, y) => Math.min(1, blobs.reduce((d, [bx, by, r]) => d + Math.max(0, 1 - Math.hypot(x - bx, y - by) / r), 0));
     const steps = range(controls, T("Passos", "Steps"), 4, 40, 14, 1, v => v, draw);
     const thick = range(controls, T("Densidade da nuvem", "Cloud density"), .2, 3, 1, .1, v => v.toFixed(1), draw);
@@ -46,8 +47,8 @@
       }
       circle(g, sun[0], sun[1], 17, RED, "#f0c94a"); text(g, T("sol", "sun"), sun[0], sun[1] + 36, RED, 15, "center");
       circle(g, eye[0], eye[1], 11, INK, PAPER); circle(g, eye[0], eye[1], 4, INK, INK); text(g, T("olho", "eye"), eye[0] - 18, eye[1] + 5, INK, 15, "right");
-      text(g, T("passa de trás: ", "from behind: ") + Math.round(through * 100) + "%", 18, 28, INK);
-      text(g, T("luz que vem da nuvem: ", "light from the cloud: ") + Math.round(gathered * 100) + "%", 18, 52, BLUE);
+      say([T("passa de trás: ", "from behind: ") + Math.round(through * 100) + "%"],
+        [T("luz que vem da nuvem: ", "light from the cloud: ") + Math.round(gathered * 100) + "%", "blue"]);
     }
     drag(canvas, (x, y, first) => {
       if (first) grabbed = Math.hypot(x - sun[0], y - sun[1]) < Math.hypot(x - eye[0], y - eye[1]) ? sun : eye;
@@ -103,6 +104,7 @@
     Array.from(raw.keys()).sort((a, b) => raw[a] - raw[b]).forEach((index, rank) => (equal[index] = rank / raw.length));
     const small = document.createElement("canvas"); small.width = w; small.height = h;
     const sg = small.getContext("2d"), image = sg.createImageData(w, h);
+    const say = readout(host);
     const amount = range(controls, T("Cobertura", "Coverage"), 0, 1, .5, .01, v => Math.round(v * 100) + "%", draw);
     const equalise = check(controls, T("Equalizar", "Equalise"), true, draw);
     function draw() {
@@ -118,15 +120,15 @@
       const top = Math.max(...bars);
       bars.forEach((n, i) => { g.fillStyle = (i + .5) / 32 > threshold ? RED : "#cfc4ac"; const bh = n / top * 62; g.fillRect(12 + i * 19.3, 288 - bh, 15, bh); });
       line(g, 8, 289, 632, 289);
-      text(g, T("quantos pixels têm cada valor", "how many pixels hold each value"), 632, 232, SOFT, 14, "right");
-      text(g, T("céu coberto: ", "sky covered: ") + Math.round(100 * covered / values.length) + "%", 14, 232, RED);
+      say([T("céu coberto: ", "sky covered: ") + Math.round(100 * covered / values.length) + "%", "red"],
+        [T("barras: quantos pixels têm cada valor", "bars: how many pixels hold each value"), "soft"]);
     }
     draw();
   };
 
   sketches.beer = host => {
     const { canvas, controls } = lab(host, T("Quanto ainda se vê através da névoa", "How much you still see through fog"),
-      T("A mesma casinha, cada vez mais longe. Engrosse a névoa.", "The same little house, farther each time. Thicken the fog."), 640, 250);
+      T("A mesma casinha, cada vez mais longe. Engrosse a névoa.", "The same little house, farther each time. Thicken the fog."), 640, 268);
     const g = canvas.getContext("2d");
     const density = range(controls, T("Densidade σ", "Density σ"), 0, .1, .02, .001, v => v.toFixed(3), draw);
     function draw() {
@@ -138,7 +140,7 @@
         g.fillStyle = color(178, 58, 36); g.fillRect(x + 6, 100, 54, 62);
         g.fillStyle = color(35, 32, 27); g.beginPath(); g.moveTo(x, 100); g.lineTo(x + 33, 66); g.lineTo(x + 66, 100); g.fill(); g.fillRect(x + 26, 128, 16, 34);
         line(g, x - 12, 20, x + 80, 20); line(g, x + 80, 20, x + 80, 180); line(g, x + 80, 180, x - 12, 180); line(g, x - 12, 180, x - 12, 20);
-        text(g, metres + " m", x + 34, 208, INK, 16, "center"); text(g, Math.round(t * 100) + "%", x + 34, 232, BLUE, 16, "center");
+        text(g, metres + " m", x + 34, 212, INK, 16, "center"); text(g, Math.round(t * 100) + "%", x + 34, 250, BLUE, 16, "center");
       }
     }
     draw();
@@ -149,6 +151,7 @@
       T("São 64 fatias entre a câmera e o fim da névoa. Com expoente 1 são iguais; com 2, o do projeto, sobra detalhe perto de você.",
         "There are 64 slices between the camera and the end of the fog. With exponent 1 they are even; with 2, the project's, detail gathers near you."), 640, 240);
     const g = canvas.getContext("2d");
+    const say = readout(host);
     const power = range(controls, T("Expoente", "Exponent"), 1, 3, 2, .05, v => v.toFixed(2), draw);
     function draw() {
       clear(g);
@@ -157,7 +160,7 @@
       line(g, x(0), 96, x(1), 16); line(g, x(0), 120, x(1), 200);
       circle(g, 26, 108, 11, INK, "#f0c94a"); text(g, T("câmera", "camera"), 8, 148, INK, 15);
       const near = Math.round(64 * Math.pow(.2, 1 / power.value));
-      text(g, T("fatias nos primeiros 20% do caminho: ", "slices in the first 20% of the way: ") + near + " / 64", 620, 228, BLUE, 16, "right");
+      say([T("fatias nos primeiros 20% do caminho: ", "slices in the first 20% of the way: ") + near + " / 64", "blue"]);
     }
     draw();
   };
@@ -166,9 +169,10 @@
   sketches.island = host => {
     const { canvas, controls } = lab(host, T("Por que a ilha ficou no escuro", "Why the island went dark"),
       T("Vista de lado. Cada risco é um raio de sol; os vermelhos foram barrados por nuvem. Baixe o sol e veja o que acontece com o chão.",
-        "Side view. Each stroke is a sun ray; red ones were stopped by a cloud. Lower the sun and watch the ground."), 640, 320);
+        "Side view. Each stroke is a sun ray; red ones were stopped by a cloud. Lower the sun and watch the ground."), 640, 334);
     const g = canvas.getContext("2d");
     let wind = 0;
+    const say = readout(host);
     const sun = range(controls, T("Altura do sol", "Sun height"), 8, 80, 46, 1, v => v + "°", touch);
     const size = range(controls, T("Tamanho das nuvens", "Cloud size"), 30, 220, 60, 5, v => Math.round(v * 13) + " m", touch);
     const thick = range(controls, T("Espessura da camada", "Layer thickness"), 15, 140, 55, 5, v => Math.round(v * 8) + " m", touch);
@@ -199,8 +203,8 @@
       }
       share = shaded / total;
       line(g, 0, ground, 640, ground); line(g, 20, ground + 13, 446, ground + 13);
-      text(g, T("a ilha", "the island"), 230, 314, INK, 15, "center");
-      text(g, T("na sombra: ", "in shade: ") + Math.round(share * 100) + "%", 625, 314, RED, 19, "right");
+      text(g, T("a ilha", "the island"), 230, 326, INK, 15, "center");
+      say([T("na sombra: ", "in shade: ") + Math.round(share * 100) + "%", "red big"]);
       mark();
     }
     draw();
@@ -210,9 +214,10 @@
   sketches.glass = host => {
     const { canvas, controls } = lab(host, T("O vidro que pegava a névoa da montanha", "The glass that wore the mountain's fog"),
       T("Arraste o vidro para perto e para longe. No jeito antigo ele sempre recebe a névoa do que está atrás.",
-        "Drag the pane near and far. The old way it always gets the fog of what is behind it."), 640, 300);
+        "Drag the pane near and far. The old way it always gets the fog of what is behind it."), 640, 292);
     const g = canvas.getContext("2d");
     let pane = 190;
+    const say = readout(host);
     const fixed = check(controls, T("Com a correção", "With the fix"), false, draw);
     const density = range(controls, T("Névoa", "Fog"), .002, .03, .012, .001, v => v.toFixed(3), draw);
     const fogged = (rgb, metres) => { const t = Math.exp(-density.value * metres); return `rgb(${rgb.map((c, i) => Math.round(c * t + [190, 197, 205][i] * (1 - t))).join(",")})`; };
@@ -228,9 +233,9 @@
       text(g, T("vidro a ", "glass at ") + Math.round(metres) + " m", pane, 78, BLUE, 15, "center");
       text(g, T("montanha a 240 m", "mountain at 240 m"), 620, 236, INK, 15, "right");
       const used = fixed.on ? metres : mountain;
-      g.fillStyle = fogged([40, 130, 150], used); g.fillRect(110, 245, 90, 42);
-      text(g, T("como o vidro aparece", "how the glass looks"), 215, 262, INK, 15);
-      text(g, T("névoa usada: a de ", "fog used: that of ") + Math.round(used) + " m", 215, 284, fixed.on ? BLUE : RED, 15);
+      g.fillStyle = fogged([40, 130, 150], used); g.fillRect(pane - 45, 250, 90, 34);
+      say([T("o quadrado é a cor com que o vidro aparece", "the block is the colour the glass shows"), "soft"],
+        [T("névoa usada: a de ", "fog used: that of ") + Math.round(used) + " m", fixed.on ? "blue" : "red"]);
     }
     drag(canvas, x => { pane = Math.max(100, Math.min(450, x)); draw(); });
     draw();

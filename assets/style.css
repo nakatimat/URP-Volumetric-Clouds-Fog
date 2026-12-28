@@ -2,15 +2,14 @@
 :root{--paper:#f4efe3;--ink:#23201b;--soft:#6a6255;--red:#b23a24;--blue:#1d4f80;--rule:#cfc4ac;--tape:#e9d9a6cc}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;color:var(--ink);font:19px/1.65 Literata,Georgia,serif;background:var(--paper)
- url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .2 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E")}
+body{margin:0;color:var(--ink);font:19px/1.65 Literata,Georgia,serif;background:var(--paper)}
 a{color:var(--blue);text-decoration-thickness:1px;text-underline-offset:3px}
 a:hover{color:var(--red)}
 .hand{font-family:'Shantell Sans','Comic Sans MS',cursive}
 .page{max-width:1920px;margin:0 auto;padding:0 clamp(16px,2.4vw,48px)}
 .col{max-width:700px}
 /* top bar: stays put, with the language switch always in sight */
-header.bar{position:sticky;top:0;z-index:9;background:#f4efe3f2;border-bottom:2px solid var(--ink)}
+header.bar{position:sticky;top:0;z-index:9;background:var(--paper);border-bottom:2px solid var(--ink)}
 header.bar>div{max-width:1920px;margin:0 auto;padding:10px clamp(16px,2.4vw,48px);display:flex;flex-wrap:wrap;gap:8px 26px;align-items:center;font-size:16px}
 header.bar .name{margin-right:auto;font-family:'Shantell Sans',cursive;font-size:20px;color:var(--ink);text-decoration:none}
 .lang{display:flex;border:2px solid var(--ink);border-radius:8px 4px 9px 5px/5px 9px 4px 8px;overflow:hidden;box-shadow:2px 3px 0 var(--ink);font-family:'Shantell Sans',cursive}
@@ -88,3 +87,6 @@ footer{margin-top:70px;padding:22px 0 40px;border-top:1px solid var(--rule);font
 [data-sketch=sky]>.quests{grid-column:1/-1}
 @media(max-width:980px){[data-sketch=sky]>canvas{height:auto;min-height:0}[data-sketch=sky]{display:block}[data-sketch=sky]>.controls{margin-top:14px}}
 @media(max-width:700px){header.bar .name{display:none}header.bar>div{gap:6px 14px;padding:8px 16px;font-size:14px}.lang{margin-left:auto}}
+[data-sketch]{contain:layout style}
+.readout{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 20px;margin-top:10px;font-family:'Shantell Sans',cursive;font-size:16px;line-height:1.4;min-height:1.4em}
+.readout .red{color:var(--red)}.readout .blue{color:var(--blue)}.readout .soft{color:var(--soft)}.readout .big{font-size:20px;margin-left:auto}
