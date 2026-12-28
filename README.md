@@ -104,6 +104,11 @@ All code here was written for this project. These publications and works guided 
 - J. Jimenez, *Next Generation Post Processing in Call of Duty: Advanced Warfare*, SIGGRAPH 2014 (interleaved gradient noise).
 - [jiaozi158/UnityVolumetricCloudsURP](https://github.com/jiaozi158/UnityVolumetricCloudsURP), inspiration for doing clouds in URP (no code taken).
 
+## Join in
+
+Fork it, study it, break it and make it better. Issues and pull requests are welcome, beginners included: see
+[CONTRIBUTING](CONTRIBUTING.md#english) for ideas to start with. If it helped you, a star helps others find it.
+
 ## License
 
 [MIT](LICENSE.md)
