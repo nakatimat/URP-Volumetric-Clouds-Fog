@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2. Ruídos · URP Clouds &amp; Fog</title>
+<meta name="description" content="Nuvens e névoa volumétricas para Unity 6 + URP, escritas do zero. Veja como funcionam por dentro, brinque com as ideias e leve o código.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="top"><b><a href="../pt/index.html">☁ URP Clouds &amp; Fog</a></b>
+<a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">Código</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">Wiki</a><a href="../en/02-noise.html">English</a></header>
+<div class="book"><aside><a href="index.html">Sumário</a><a class="" href="01-visao-geral.html">1. Visão geral</a><a class="on" href="02-ruidos.html">2. Ruídos</a><a class="" href="03-nuvens.html">3. Nuvens</a><a class="" href="04-nevoa.html">4. Névoa e raios de sol</a><a class="" href="05-sombras.html">5. Sombras e transparentes</a><a class="" href="06-problemas.html">6. Problemas e correções</a></aside><article><h1>2. Ruídos</h1><blockquote>
+<p><strong>Em uma frase:</strong> O formato das nuvens é calculado uma vez, guardado numa textura 3D e só consultado durante o jogo.</p>
+</blockquote>
+<div class="markdown-heading"><h2 class="heading-element">Por que assar o ruído</h2><a id="user-content-por-que-assar-o-ruído" class="anchor" aria-label="Permalink: Por que assar o ruído" href="#por-que-assar-o-ruído"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>Calcular ruído 3D custa caro, e a marcha pergunta a densidade milhões de vezes por quadro. Então o ruído é calculado <strong>uma vez</strong>, no
+editor, e guardado em texturas 3D que se repetem nas três direções. No jogo, o shader só lê.</p>
+<div class="markdown-heading"><h2 class="heading-element">Dois ingredientes</h2><a id="user-content-dois-ingredientes" class="anchor" aria-label="Permalink: Dois ingredientes" href="#dois-ingredientes"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<ul>
+<li>
+<strong>Value noise em várias escalas (fBm):</strong> manchas macias. Dá o "corpo".</li>
+<li>
+<strong>Ruído celular (Worley, 1996):</strong> a distância até o ponto aleatório mais próximo. Invertido, vira bolhas redondas, o
+"couve-flor" das nuvens.</li>
+</ul>
+<p>A forma principal (<code>CloudsShape3D</code>, 128³) é o fBm com o piso levantado pelas células, a chamada <strong>Perlin-Worley</strong> de Schneider (2015):</p>
+<div class="highlight highlight-source-cs"><pre><span class="pl-smi">float</span> <span class="pl-s1">billows</span> <span class="pl-c1">=</span> <span class="pl-s1">Fbm</span><span class="pl-kos">(</span><span class="pl-s1">p</span><span class="pl-kos">,</span> <span class="pl-c1">4</span><span class="pl-kos">,</span> <span class="pl-c1">4</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
+<span class="pl-smi">float</span> <span class="pl-s1">cells</span> <span class="pl-c1">=</span> <span class="pl-kos">(</span><span class="pl-c1">1f</span> <span class="pl-c1">-</span> <span class="pl-s1">Worley</span><span class="pl-kos">(</span><span class="pl-s1">p</span><span class="pl-kos">,</span> <span class="pl-c1">4</span><span class="pl-kos">)</span><span class="pl-kos">)</span> <span class="pl-c1">*</span> <span class="pl-c1">0.625f</span> <span class="pl-c1">+</span> <span class="pl-kos">(</span><span class="pl-c1">1f</span> <span class="pl-c1">-</span> <span class="pl-s1">Worley</span><span class="pl-kos">(</span><span class="pl-s1">p</span><span class="pl-kos">,</span> <span class="pl-c1">8</span><span class="pl-kos">)</span><span class="pl-kos">)</span> <span class="pl-c1">*</span> <span class="pl-c1">0.25f</span> <span class="pl-c1">+</span> <span class="pl-kos">(</span><span class="pl-c1">1f</span> <span class="pl-c1">-</span> <span class="pl-s1">Worley</span><span class="pl-kos">(</span><span class="pl-s1">p</span><span class="pl-kos">,</span> <span class="pl-c1">16</span><span class="pl-kos">)</span><span class="pl-kos">)</span> <span class="pl-c1">*</span> <span class="pl-c1">0.125f</span><span class="pl-kos">;</span>
+<span class="pl-k">return</span> <span class="pl-s1">Mathf</span><span class="pl-kos">.</span><span class="pl-en">InverseLerp</span><span class="pl-kos">(</span><span class="pl-s1">cells</span> <span class="pl-c1">-</span> <span class="pl-c1">1f</span><span class="pl-kos">,</span> <span class="pl-c1">1f</span><span class="pl-kos">,</span> <span class="pl-s1">billows</span><span class="pl-kos">)</span><span class="pl-kos">;</span></pre></div>
+<p>O detalhe (<code>CloudsDetail3D</code>, 32³) é só celular, pequeno, e serve para <strong>roer as bordas</strong>. A névoa usa uma textura própria,
+<code>CloudsNoise3D</code> (64³).</p>
+<div class="markdown-heading"><h2 class="heading-element">O truque da equalização</h2><a id="user-content-o-truque-da-equalização" class="anchor" aria-label="Permalink: O truque da equalização" href="#o-truque-da-equalização"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>Ruído somado costuma se amontoar no meio: quase tudo vale perto de 0,5. Com isso, um controle de "cobertura do céu" não faz nada em
+boa parte do curso e depois muda tudo de repente.</p>
+<p>A solução é <strong>equalizar</strong>: ordenar todos os valores e substituir cada um pela sua posição na fila. Depois disso, cada valor de 0 a 1
+é igualmente comum, e "cobertura" passa a significar <strong>fatia do céu</strong>.</p>
+<div class="highlight highlight-source-cs"><pre><span class="pl-s1">System</span><span class="pl-kos">.</span><span class="pl-s1">Array</span><span class="pl-kos">.</span><span class="pl-en">Sort</span><span class="pl-kos">(</span><span class="pl-s1">sorted</span><span class="pl-kos">,</span> <span class="pl-s1">order</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
+<span class="pl-k">for</span> <span class="pl-kos">(</span><span class="pl-smi">int</span> <span class="pl-s1">rank</span> <span class="pl-c1">=</span> <span class="pl-c1">0</span><span class="pl-kos">;</span> <span class="pl-s1">rank</span> <span class="pl-c1">&lt;</span> <span class="pl-s1">order</span><span class="pl-kos">.</span><span class="pl-s1">Length</span><span class="pl-kos">;</span> <span class="pl-s1">rank</span><span class="pl-c1">++</span><span class="pl-kos">)</span>
+<span class="pl-kos">{</span>
+    <span class="pl-s1">bytes</span><span class="pl-kos">[</span><span class="pl-s1">order</span><span class="pl-kos">[</span><span class="pl-s1">rank</span><span class="pl-kos">]</span><span class="pl-kos">]</span> <span class="pl-c1">=</span> <span class="pl-kos">(</span><span class="pl-smi">byte</span><span class="pl-kos">)</span><span class="pl-kos">(</span><span class="pl-s1">rank</span> <span class="pl-c1">*</span> <span class="pl-c1">256L</span> <span class="pl-c1">/</span> <span class="pl-s1">order</span><span class="pl-kos">.</span><span class="pl-s1">Length</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
+<span class="pl-kos">}</span></pre></div>
+<div class="markdown-heading"><h2 class="heading-element">Níveis menores (mip)</h2><a id="user-content-níveis-menores-mip" class="anchor" aria-label="Permalink: Níveis menores (mip)" href="#níveis-menores-mip"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>A textura guarda versões reduzidas. Longe, o shader lê uma versão menor: sem isso o horizonte "faísca", porque um passo da marcha
+pula vários detalhes de uma vez.</p>
+<h2>Experimente</h2><div class="demo" data-demo="coverage"></div><nav class="pager"><a href="01-visao-geral.html">← 1. Visão geral</a><a href="03-nuvens.html">3. Nuvens →</a></nav></article></div>
+<footer>Efeitos no estilo do HDRP escritos para URP. Sem código do HDRP; sem vínculo com a Unity.<br><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">GitHub</a> · MIT</footer>
+<script src="../assets/demos.js"></script>
+<script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
+<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"dark"});</script>
+</body>
+</html>

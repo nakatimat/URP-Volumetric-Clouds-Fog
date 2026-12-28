@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>6. Problems and fixes · URP Clouds &amp; Fog</title>
+<meta name="description" content="Volumetric clouds and fog for Unity 6 + URP, written from scratch. See how they work inside, play with the ideas and take the code.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="top"><b><a href="../index.html">☁ URP Clouds &amp; Fog</a></b>
+<a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">Code</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">Wiki</a><a href="../pt/06-problemas.html">Português</a></header>
+<div class="book"><aside><a href="index.html">Contents</a><a class="" href="01-overview.html">1. Overview</a><a class="" href="02-noise.html">2. Noise</a><a class="" href="03-clouds.html">3. Clouds</a><a class="" href="04-fog.html">4. Fog and sun rays</a><a class="" href="05-shadows.html">5. Shadows and transparents</a><a class="on" href="06-problems.html">6. Problems and fixes</a></aside><article><h1>6. Problems and fixes</h1><blockquote>
+<p><strong>In one sentence:</strong> What went wrong, why, and how it was solved.</p>
+</blockquote>
+<p>This is the part technical articles usually skip.</p>
+<div class="markdown-heading"><h2 class="heading-element">Clouds not round enough, and grainy</h2><a id="user-content-clouds-not-round-enough-and-grainy" class="anchor" aria-label="Permalink: Clouds not round enough, and grainy" href="#clouds-not-round-enough-and-grainy"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p><strong>Cause:</strong> a single noise, and every frame started from nothing.
+<strong>Fix:</strong> separate shape and detail noises (equalised Perlin-Worley), a curved horizon and accumulation over frames.</p>
+<div class="markdown-heading"><h2 class="heading-element">Fog was expensive to add up</h2><a id="user-content-fog-was-expensive-to-add-up" class="anchor" aria-label="Permalink: Fog was expensive to add up" href="#fog-was-expensive-to-add-up"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p><strong>Cause:</strong> summing slices in a pixel shader makes every cell start over from the camera.
+<strong>Fix:</strong> a compute shader walks each column <strong>once</strong>.</p>
+<div class="markdown-heading"><h2 class="heading-element">The cloud shadow existed but could not be seen</h2><a id="user-content-the-cloud-shadow-existed-but-could-not-be-seen" class="anchor" aria-label="Permalink: The cloud shadow existed but could not be seen" href="#the-cloud-shadow-existed-but-could-not-be-seen"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>On a 400 m island, reading the texture only over the playable area, every point was <strong>1.00</strong> (full sun).
+<strong>Cause:</strong> 3 km clouds are bigger than the whole map.
+<strong>Fix:</strong> a separate patch size (<code>Shadow Size</code>), or smaller sky clouds.
+<strong>Lesson:</strong> check the number <strong>where the player is</strong>, not the average of the whole texture.</p>
+<div class="markdown-heading"><h2 class="heading-element">The shadow looked very weak</h2><a id="user-content-the-shadow-looked-very-weak" class="anchor" aria-label="Permalink: The shadow looked very weak" href="#the-shadow-looked-very-weak"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p><strong>Cause:</strong> it only removes direct sunlight, and with a low sun much of the brightness comes from the sky.
+<strong>Fix:</strong> a shadow core darker than the inside of the cloud itself. An artistic choice, not a physical one.</p>
+<div class="markdown-heading"><h2 class="heading-element">Small patches rushing past</h2><a id="user-content-small-patches-rushing-past" class="anchor" aria-label="Permalink: Small patches rushing past" href="#small-patches-rushing-past"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p><strong>Cause:</strong> patches shrunk 15 times but moving at the same wind speed.
+<strong>Fix:</strong> do not shrink the wind with them, so their speed drops by the same factor.
+<strong>Trade-off:</strong> with their own size, patches are no longer the shadow of the cloud you see. With <code>Shadow Size</code> 0 they are again.</p>
+<div class="markdown-heading"><h2 class="heading-element">Smaller clouds darkened the whole map</h2><a id="user-content-smaller-clouds-darkened-the-whole-map" class="anchor" aria-label="Permalink: Smaller clouds darkened the whole map" href="#smaller-clouds-darkened-the-whole-map"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>To make shadow and sky match, clouds went from 3 km to 800 m, and the area was then <strong>in shade 84% of the time</strong>.
+<strong>Cause:</strong> with the sun at 19°, each ray crosses many small clouds at a slant.
+<strong>Fix:</strong> a thinner layer (300 m instead of 900 m): about 49% shade.</p>
+<div class="markdown-heading"><h2 class="heading-element">"Screen Space Shadows removes the light shafts"</h2><a id="user-content-screen-space-shadows-removes-the-light-shafts" class="anchor" aria-label="Permalink: &quot;Screen Space Shadows removes the light shafts&quot;" href="#screen-space-shadows-removes-the-light-shafts"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>This was listed as a limitation. It did not hold up: URP changes how shadows are read only while drawing solid objects and <strong>restores
+it before</strong> the fog is drawn, and the shafts measured the same with the option on and off. The line left the README.
+<strong>Lesson:</strong> limitations need testing too.</p>
+<div class="markdown-heading"><h2 class="heading-element">What the shadow costs</h2><a id="user-content-what-the-shadow-costs" class="anchor" aria-label="Permalink: What the shadow costs" href="#what-the-shadow-costs"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>Between <strong>0.1 and 0.2 ms</strong> per frame at 1920×1080 on an RTX 3060, measured in the editor, alternating on and off, 150 frames each.</p>
+<div class="markdown-heading"><h2 class="heading-element">Still missing</h2><a id="user-content-still-missing" class="anchor" aria-label="Permalink: Still missing" href="#still-missing"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<ul>
+<li>Clouds seen from inside or above.</li>
+<li>Orthographic cameras, Compatibility Mode and VR.</li>
+</ul>
+<nav class="pager"><a href="05-shadows.html">← 5. Shadows and transparents</a><span></span></nav></article></div>
+<footer>HDRP-style effects written for URP. No HDRP code; not affiliated with Unity.<br><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">GitHub</a> · MIT</footer>
+<script src="../assets/demos.js"></script>
+<script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
+<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"dark"});</script>
+</body>
+</html>

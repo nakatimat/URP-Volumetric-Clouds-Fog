@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>5. Shadows and transparents · URP Clouds &amp; Fog</title>
+<meta name="description" content="Volumetric clouds and fog for Unity 6 + URP, written from scratch. See how they work inside, play with the ideas and take the code.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="top"><b><a href="../index.html">☁ URP Clouds &amp; Fog</a></b>
+<a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">Code</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">Wiki</a><a href="../pt/05-sombras.html">Português</a></header>
+<div class="book"><aside><a href="index.html">Contents</a><a class="" href="01-overview.html">1. Overview</a><a class="" href="02-noise.html">2. Noise</a><a class="" href="03-clouds.html">3. Clouds</a><a class="" href="04-fog.html">4. Fog and sun rays</a><a class="on" href="05-shadows.html">5. Shadows and transparents</a><a class="" href="06-problems.html">6. Problems and fixes</a></aside><article><h1>5. Shadows and transparents</h1><blockquote>
+<p><strong>In one sentence:</strong> The clouds become a filter on the sunlight, and each pane or particle takes the fog of its own distance.</p>
+</blockquote>
+<div class="markdown-heading"><h2 class="heading-element">Cloud shadows</h2><a id="user-content-cloud-shadows" class="anchor" aria-label="Permalink: Cloud shadows" href="#cloud-shadows"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>URP allows a <strong>cookie</strong> on the main light: a texture that filters the sunlight. URP's materials and the terrain already follow it by
+themselves. So it is enough to draw the clouds into it.</p>
+<p>Each pixel of the texture (512², covering 6 km) is <strong>one ray toward the sun</strong>. The shader crosses the cloud layer in 12 steps with the
+same density function as the sky (without fine detail) and stores how much light gets through:</p>
+<div class="highlight highlight-source-hlsl"><pre>origin -= toSun * (origin.y / toSun.y);          <span class="pl-c">// the ground point of this ray</span>
+origin.xz *= _CloudsShadowSetup.w;               <span class="pl-c">// patches smaller than the clouds, if asked</span>
+<span class="pl-k">float</span> start = bottom / toSun.y;
+<span class="pl-c">// ... add the density up ...</span>
+<span class="pl-k">float</span> through = <span class="pl-c1">exp</span>(-depth * Extinction * <span class="pl-c1">2.0</span> * _CloudsLight.z);
+<span class="pl-k">return</span> <span class="pl-c1">lerp</span>(<span class="pl-c1">1.0</span>, through, strength * height);</pre></div>
+<p>The fog reads the cookie too, so the air darkens under a cloud. A custom shader uses <code>SampleMainLightCookie(positionWS)</code> with the
+<code>_LIGHT_COOKIES</code> keyword.</p>
+<div class="markdown-heading"><h2 class="heading-element">Fog on transparent objects</h2><a id="user-content-fog-on-transparent-objects" class="anchor" aria-label="Permalink: Fog on transparent objects" href="#fog-on-transparent-objects"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>Fog is applied using the <strong>scene depth</strong>, and glass writes no depth. Drawn after it, the fog used the distance of what was <strong>behind</strong>
+the glass: a close pane with a mountain behind was as hazy as the mountain.</p>
+<p>The fix has two parts:</p>
+<ol>
+<li>The fog is now drawn <strong>before</strong> transparent objects, and the integrated grid stays available as a global texture.</li>
+<li>Each transparent shader reads the grid <strong>at its own distance</strong>:</li>
+</ol>
+<div class="highlight highlight-source-hlsl"><pre><span class="pl-k">#include</span> <span class="pl-s">"Assets/_Nakatimat/CloudsFog/Shaders/FogTransparent.hlsl"</span>
+color.rgb = <span class="pl-c1">ApplyVolumetricFog</span>(color.rgb, input.positionCS, input.positionWS);</pre></div>
+<p>Additive things (glows) use <code>ApplyVolumetricFogAdditive</code>: they only fade, because the fog's light is already on screen behind them.</p>
+<p><strong>The cost:</strong> a transparent shader that does not call it gets no fog. Two ready examples come with the project
+(<code>nakatimat/Fog/Particle</code> and <code>nakatimat/Fog/Glass</code>), and <code>Before Transparents</code> restores the old behaviour.</p>
+<div class="markdown-heading"><h3 class="heading-element">How it was checked</h3><a id="user-content-how-it-was-checked" class="anchor" aria-label="Permalink: How it was checked" href="#how-it-was-checked"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>A <strong>solid</strong> black square and a <strong>transparent</strong> black square at the same distance must receive the same fog (brightness, in a thick test
+fog):</p>
+<table>
+<thead>
+<tr>
+<th>Distance</th>
+<th>Solid</th>
+<th>Transparent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5 m</td>
+<td>0.028</td>
+<td>0.038</td>
+</tr>
+<tr>
+<td>20 m</td>
+<td>0.081</td>
+<td>0.087</td>
+</tr>
+<tr>
+<td>70 m</td>
+<td>0.121</td>
+<td>0.122</td>
+</tr>
+</tbody>
+</table>
+<p>The small difference up close is the glass's own reflection.</p>
+<nav class="pager"><a href="04-fog.html">← 4. Fog and sun rays</a><a href="06-problems.html">6. Problems and fixes →</a></nav></article></div>
+<footer>HDRP-style effects written for URP. No HDRP code; not affiliated with Unity.<br><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">GitHub</a> · MIT</footer>
+<script src="../assets/demos.js"></script>
+<script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
+<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"dark"});</script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>5. Sombras e transparentes · URP Clouds &amp; Fog</title>
+<meta name="description" content="Nuvens e névoa volumétricas para Unity 6 + URP, escritas do zero. Veja como funcionam por dentro, brinque com as ideias e leve o código.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="top"><b><a href="../pt/index.html">☁ URP Clouds &amp; Fog</a></b>
+<a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">Código</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">Wiki</a><a href="../en/05-shadows.html">English</a></header>
+<div class="book"><aside><a href="index.html">Sumário</a><a class="" href="01-visao-geral.html">1. Visão geral</a><a class="" href="02-ruidos.html">2. Ruídos</a><a class="" href="03-nuvens.html">3. Nuvens</a><a class="" href="04-nevoa.html">4. Névoa e raios de sol</a><a class="on" href="05-sombras.html">5. Sombras e transparentes</a><a class="" href="06-problemas.html">6. Problemas e correções</a></aside><article><h1>5. Sombras e transparentes</h1><blockquote>
+<p><strong>Em uma frase:</strong> As nuvens viram um filtro na luz do sol, e cada vidro ou partícula pega a névoa da própria distância.</p>
+</blockquote>
+<div class="markdown-heading"><h2 class="heading-element">Sombra das nuvens</h2><a id="user-content-sombra-das-nuvens" class="anchor" aria-label="Permalink: Sombra das nuvens" href="#sombra-das-nuvens"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>A URP permite um <strong>cookie</strong> na luz principal: uma textura que filtra a luz do sol. Os materiais da URP e o terreno já respeitam o cookie
+sozinhos. Então basta desenhar nele as nuvens.</p>
+<p>Cada pixel da textura (512², cobrindo 6 km) é <strong>um raio que vai em direção ao sol</strong>. O shader atravessa a camada de nuvens em 12 passos,
+usando a mesma função de densidade do céu (sem o detalhe fino), e grava quanta luz passa:</p>
+<div class="highlight highlight-source-hlsl"><pre>origin -= toSun * (origin.y / toSun.y);          <span class="pl-c">// o ponto do chão deste raio</span>
+origin.xz *= _CloudsShadowSetup.w;               <span class="pl-c">// manchas menores que as nuvens, se pedido</span>
+<span class="pl-k">float</span> start = bottom / toSun.y;
+<span class="pl-c">// ... soma a densidade ...</span>
+<span class="pl-k">float</span> through = <span class="pl-c1">exp</span>(-depth * Extinction * <span class="pl-c1">2.0</span> * _CloudsLight.z);
+<span class="pl-k">return</span> <span class="pl-c1">lerp</span>(<span class="pl-c1">1.0</span>, through, <span class="pl-k">for</span>ça * altura);</pre></div>
+<p>A névoa também lê o cookie, então o ar escurece sob uma nuvem. Um shader próprio usa <code>SampleMainLightCookie(positionWS)</code> com a
+keyword <code>_LIGHT_COOKIES</code>.</p>
+<div class="markdown-heading"><h2 class="heading-element">Névoa nos transparentes</h2><a id="user-content-névoa-nos-transparentes" class="anchor" aria-label="Permalink: Névoa nos transparentes" href="#névoa-nos-transparentes"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>A névoa é aplicada usando a <strong>profundidade da cena</strong>, e um vidro não escreve profundidade. Desenhada depois dele, ela usava a distância
+do que estava <strong>atrás</strong> do vidro: um vidro perto, com uma montanha atrás, ficava enevoado como a montanha.</p>
+<p>A correção tem duas partes:</p>
+<ol>
+<li>A névoa passa a ser desenhada <strong>antes</strong> dos transparentes, e a grade integrada fica disponível como textura global.</li>
+<li>Cada shader transparente lê a grade <strong>na própria distância</strong>:</li>
+</ol>
+<div class="highlight highlight-source-hlsl"><pre><span class="pl-k">#include</span> <span class="pl-s">"Assets/_Nakatimat/CloudsFog/Shaders/FogTransparent.hlsl"</span>
+color.rgb = <span class="pl-c1">ApplyVolumetricFog</span>(color.rgb, input.positionCS, input.positionWS);</pre></div>
+<p>Coisas aditivas (brilhos) usam <code>ApplyVolumetricFogAdditive</code>: elas só enfraquecem, porque a luz da névoa já está na tela atrás delas.</p>
+<p><strong>O preço:</strong> um shader transparente que não chama a função fica sem névoa. Há dois exemplos prontos (<code>nakatimat/Fog/Particle</code> e
+<code>nakatimat/Fog/Glass</code>), e a opção <code>Before Transparents</code> volta ao comportamento antigo.</p>
+<div class="markdown-heading"><h3 class="heading-element">Como foi conferido</h3><a id="user-content-como-foi-conferido" class="anchor" aria-label="Permalink: Como foi conferido" href="#como-foi-conferido"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>Um quadrado preto <strong>sólido</strong> e um preto <strong>transparente</strong>, na mesma distância, devem receber a mesma névoa (valores de brilho, numa
+névoa grossa de teste):</p>
+<table>
+<thead>
+<tr>
+<th>Distância</th>
+<th>Sólido</th>
+<th>Transparente</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5 m</td>
+<td>0,028</td>
+<td>0,038</td>
+</tr>
+<tr>
+<td>20 m</td>
+<td>0,081</td>
+<td>0,087</td>
+</tr>
+<tr>
+<td>70 m</td>
+<td>0,121</td>
+<td>0,122</td>
+</tr>
+</tbody>
+</table>
+<p>A pequena diferença de perto é o reflexo que o próprio vidro tem.</p>
+<nav class="pager"><a href="04-nevoa.html">← 4. Névoa e raios de sol</a><a href="06-problemas.html">6. Problemas e correções →</a></nav></article></div>
+<footer>Efeitos no estilo do HDRP escritos para URP. Sem código do HDRP; sem vínculo com a Unity.<br><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">GitHub</a> · MIT</footer>
+<script src="../assets/demos.js"></script>
+<script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
+<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"dark"});</script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1. Overview · URP Clouds &amp; Fog</title>
+<meta name="description" content="Volumetric clouds and fog for Unity 6 + URP, written from scratch. See how they work inside, play with the ideas and take the code.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="top"><b><a href="../index.html">☁ URP Clouds &amp; Fog</a></b>
+<a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">Code</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">Wiki</a><a href="../pt/01-visao-geral.html">Português</a></header>
+<div class="book"><aside><a href="index.html">Contents</a><a class="on" href="01-overview.html">1. Overview</a><a class="" href="02-noise.html">2. Noise</a><a class="" href="03-clouds.html">3. Clouds</a><a class="" href="04-fog.html">4. Fog and sun rays</a><a class="" href="05-shadows.html">5. Shadows and transparents</a><a class="" href="06-problems.html">6. Problems and fixes</a></aside><article><h1>1. Overview</h1><blockquote>
+<p><strong>In one sentence:</strong> To draw air full of droplets, the shader steps along each ray and adds up what it finds.</p>
+</blockquote>
+<div class="markdown-heading"><h2 class="heading-element">The idea</h2><a id="user-content-the-idea" class="anchor" aria-label="Permalink: The idea" href="#the-idea"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>A normal object is a shell of triangles. Clouds and fog have no shell: they are <strong>volume</strong>, air with droplets in it. To draw them, the
+shader walks in small steps along each ray leaving the camera and asks at every step:</p>
+<ol>
+<li>How much matter is here?</li>
+<li>How much light reaches this point?</li>
+<li>How much of that light comes to the eye, and how much of what is behind still gets through?</li>
+</ol>
+<p>This is <strong>raymarching</strong>. The rule that joins the steps is the Beer-Lambert law: after a distance $d$ through a medium of density
+$\sigma$, this much of the light from behind is left:</p>
+<p>$$T = e^{-\sigma d}$$</p>
+<p>$T$ is the <strong>transmittance</strong> (1 = clear air, 0 = a wall).</p>
+<p>Everything else in the project is about doing this <strong>cheaply enough for a game</strong> and <strong>without noise in the picture</strong>.</p>
+<div class="markdown-heading"><h2 class="heading-element">The order of drawing</h2><a id="user-content-the-order-of-drawing" class="anchor" aria-label="Permalink: The order of drawing" href="#the-order-of-drawing"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<div class="mermaid">flowchart TD
+    A[Cloud shadow&lt;br/&gt;sun cookie] --&gt; B[Solid objects]
+    B --&gt; C[Sky]
+    C --&gt; D[Clouds: march, blur,&lt;br/&gt;history, composite]
+    D --&gt; E[Fog: cells, integration,&lt;br/&gt;composite, god rays]
+    E --&gt; F[Transparent objects&lt;br/&gt;each adds its own fog]
+    F --&gt; G[Post processing]</div>
+<p>The order matters:</p>
+<ul>
+<li>The shadow comes <strong>first</strong>, because the ground needs it to be lit.</li>
+<li>Clouds come <strong>after the sky</strong> and only paint where the depth says "nothing here". So a mountain hides a cloud with an exact edge, even
+though the cloud picture is smaller than the screen.</li>
+<li>Fog comes <strong>before transparent objects</strong>, so each of them can use the fog of its own distance (chapter 5).</li>
+</ul>
+<div class="markdown-heading"><h2 class="heading-element">Where things are</h2><a id="user-content-where-things-are" class="anchor" aria-label="Permalink: Where things are" href="#where-things-are"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Shaders/VolumetricClouds.shader</code></td>
+<td>cloud march, blur, history, shadow and composite</td>
+</tr>
+<tr>
+<td><code>Shaders/VolumetricFog.shader</code></td>
+<td>fog lighting in cells, composite and god rays</td>
+</tr>
+<tr>
+<td><code>Shaders/FogIntegrate.compute</code></td>
+<td>adds the cells up from front to back</td>
+</tr>
+<tr>
+<td><code>Shaders/FogTransparent.hlsl</code></td>
+<td>fog function for transparent shaders</td>
+</tr>
+<tr>
+<td>
+<code>Shaders/DepthBlur.hlsl</code>, <code>SoftLimit.hlsl</code>
+</td>
+<td>edge aware blur and brightness limit</td>
+</tr>
+<tr>
+<td><code>Runtime/</code></td>
+<td>Render Graph passes, volumes, weather and quality</td>
+</tr>
+<tr>
+<td><code>Editor/</code></td>
+<td>baking of the noise textures</td>
+</tr>
+</tbody>
+</table>
+<nav class="pager"><span></span><a href="02-noise.html">2. Noise →</a></nav></article></div>
+<footer>HDRP-style effects written for URP. No HDRP code; not affiliated with Unity.<br><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">GitHub</a> · MIT</footer>
+<script src="../assets/demos.js"></script>
+<script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
+<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"dark"});</script>
+</body>
+</html>

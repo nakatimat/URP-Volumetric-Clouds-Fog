@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>6. Problemas e correções · URP Clouds &amp; Fog</title>
+<meta name="description" content="Nuvens e névoa volumétricas para Unity 6 + URP, escritas do zero. Veja como funcionam por dentro, brinque com as ideias e leve o código.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="top"><b><a href="../pt/index.html">☁ URP Clouds &amp; Fog</a></b>
+<a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">Código</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">Wiki</a><a href="../en/06-problems.html">English</a></header>
+<div class="book"><aside><a href="index.html">Sumário</a><a class="" href="01-visao-geral.html">1. Visão geral</a><a class="" href="02-ruidos.html">2. Ruídos</a><a class="" href="03-nuvens.html">3. Nuvens</a><a class="" href="04-nevoa.html">4. Névoa e raios de sol</a><a class="" href="05-sombras.html">5. Sombras e transparentes</a><a class="on" href="06-problemas.html">6. Problemas e correções</a></aside><article><h1>6. Problemas e correções</h1><blockquote>
+<p><strong>Em uma frase:</strong> O que deu errado, por que e como foi resolvido.</p>
+</blockquote>
+<p>Esta é a parte que um artigo técnico costuma pular.</p>
+<div class="markdown-heading"><h2 class="heading-element">Nuvens pouco redondas e granuladas</h2><a id="user-content-nuvens-pouco-redondas-e-granuladas" class="anchor" aria-label="Permalink: Nuvens pouco redondas e granuladas" href="#nuvens-pouco-redondas-e-granuladas"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p><strong>Causa:</strong> um ruído só, e cada quadro começava do zero.
+<strong>Correção:</strong> ruídos separados para forma e detalhe (Perlin-Worley equalizado), curvatura no horizonte e acumulação entre quadros.</p>
+<div class="markdown-heading"><h2 class="heading-element">Névoa cara para somar</h2><a id="user-content-névoa-cara-para-somar" class="anchor" aria-label="Permalink: Névoa cara para somar" href="#névoa-cara-para-somar"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p><strong>Causa:</strong> somar as fatias num pixel shader obriga cada célula a recomeçar da câmera.
+<strong>Correção:</strong> um compute shader percorre cada coluna <strong>uma vez</strong>.</p>
+<div class="markdown-heading"><h2 class="heading-element">A sombra das nuvens existia, mas não se via</h2><a id="user-content-a-sombra-das-nuvens-existia-mas-não-se-via" class="anchor" aria-label="Permalink: A sombra das nuvens existia, mas não se via" href="#a-sombra-das-nuvens-existia-mas-não-se-via"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>Numa ilha de 400 m, medindo a textura só na área jogável, todos os pontos valiam <strong>1,00</strong> (sol pleno).
+<strong>Causa:</strong> nuvens de 3 km são maiores que o mapa inteiro.
+<strong>Correção:</strong> um tamanho próprio para as manchas (<code>Shadow Size</code>), ou nuvens do céu menores.
+<strong>Lição:</strong> olhar o número <strong>onde o jogador está</strong>, não a média da textura toda.</p>
+<div class="markdown-heading"><h2 class="heading-element">A sombra aparecia muito fraca</h2><a id="user-content-a-sombra-aparecia-muito-fraca" class="anchor" aria-label="Permalink: A sombra aparecia muito fraca" href="#a-sombra-aparecia-muito-fraca"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p><strong>Causa:</strong> ela só tira a luz direta do sol, e com o sol baixo boa parte da claridade vem do céu.
+<strong>Correção:</strong> miolo da sombra mais escuro do que o interior da própria nuvem. É uma escolha artística, não física.</p>
+<div class="markdown-heading"><h2 class="heading-element">Manchas pequenas correndo depressa demais</h2><a id="user-content-manchas-pequenas-correndo-depressa-demais" class="anchor" aria-label="Permalink: Manchas pequenas correndo depressa demais" href="#manchas-pequenas-correndo-depressa-demais"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p><strong>Causa:</strong> manchas encolhidas 15 vezes, andando na mesma velocidade do vento.
+<strong>Correção:</strong> não encolher o vento junto, para a velocidade diminuir na mesma proporção.
+<strong>Troca:</strong> com manchas de tamanho próprio, elas deixam de ser a sombra daquela nuvem que você vê. Com <code>Shadow Size</code> 0 voltam a ser.</p>
+<div class="markdown-heading"><h2 class="heading-element">Nuvens menores escureceram o mapa inteiro</h2><a id="user-content-nuvens-menores-escureceram-o-mapa-inteiro" class="anchor" aria-label="Permalink: Nuvens menores escureceram o mapa inteiro" href="#nuvens-menores-escureceram-o-mapa-inteiro"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>Para sombra e céu combinarem, as nuvens foram reduzidas de 3 km para 800 m, e a área passou a ficar <strong>84% do tempo na sombra</strong>.
+<strong>Causa:</strong> com o sol a 19°, cada raio atravessa muitas nuvens pequenas na diagonal.
+<strong>Correção:</strong> camada mais fina (300 m em vez de 900 m): cerca de 49% de sombra.</p>
+<div class="markdown-heading"><h2 class="heading-element">"Screen Space Shadows apaga os feixes"</h2><a id="user-content-screen-space-shadows-apaga-os-feixes" class="anchor" aria-label="Permalink: &quot;Screen Space Shadows apaga os feixes&quot;" href="#screen-space-shadows-apaga-os-feixes"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>Isso estava escrito como limitação. Ao investigar, não se confirmou: a URP troca a forma de ler sombras só enquanto desenha os sólidos e
+<strong>restaura antes</strong> de a névoa ser desenhada, e os feixes mediram igual com a opção ligada e desligada. A frase saiu do README.
+<strong>Lição:</strong> limitação também precisa de teste.</p>
+<div class="markdown-heading"><h2 class="heading-element">Quanto custa a sombra</h2><a id="user-content-quanto-custa-a-sombra" class="anchor" aria-label="Permalink: Quanto custa a sombra" href="#quanto-custa-a-sombra"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>Entre <strong>0,1 e 0,2 ms</strong> por quadro em 1920×1080, numa RTX 3060, medido no editor alternando com e sem, 150 quadros cada.</p>
+<div class="markdown-heading"><h2 class="heading-element">O que ainda falta</h2><a id="user-content-o-que-ainda-falta" class="anchor" aria-label="Permalink: O que ainda falta" href="#o-que-ainda-falta"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<ul>
+<li>Nuvens vistas de dentro ou de cima.</li>
+<li>Câmera ortográfica, Compatibility Mode e VR.</li>
+</ul>
+<nav class="pager"><a href="05-sombras.html">← 5. Sombras e transparentes</a><span></span></nav></article></div>
+<footer>Efeitos no estilo do HDRP escritos para URP. Sem código do HDRP; sem vínculo com a Unity.<br><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">GitHub</a> · MIT</footer>
+<script src="../assets/demos.js"></script>
+<script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
+<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"dark"});</script>
+</body>
+</html>

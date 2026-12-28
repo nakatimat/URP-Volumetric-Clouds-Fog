@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>4. Fog and sun rays · URP Clouds &amp; Fog</title>
+<meta name="description" content="Volumetric clouds and fog for Unity 6 + URP, written from scratch. See how they work inside, play with the ideas and take the code.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="top"><b><a href="../index.html">☁ URP Clouds &amp; Fog</a></b>
+<a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">Code</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">Wiki</a><a href="../pt/04-nevoa.html">Português</a></header>
+<div class="book"><aside><a href="index.html">Contents</a><a class="" href="01-overview.html">1. Overview</a><a class="" href="02-noise.html">2. Noise</a><a class="" href="03-clouds.html">3. Clouds</a><a class="on" href="04-fog.html">4. Fog and sun rays</a><a class="" href="05-shadows.html">5. Shadows and transparents</a><a class="" href="06-problems.html">6. Problems and fixes</a></aside><article><h1>4. Fog and sun rays</h1><blockquote>
+<p><strong>In one sentence:</strong> The air is cut into small boxes, each gets light and shadow, then they are added from front to back.</p>
+</blockquote>
+<div class="markdown-heading"><h2 class="heading-element">Why not march per pixel</h2><a id="user-content-why-not-march-per-pixel" class="anchor" aria-label="Permalink: Why not march per pixel" href="#why-not-march-per-pixel"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>Fog is everywhere, near and far, and needs shadows and local lights. Marching per screen pixel would be expensive. Instead the view is
+cut into a grid of <strong>cells</strong> (froxels, frustum shaped voxels):</p>
+<ul>
+<li>small screen tiles (6 pixels by default),</li>
+<li>times <strong>64 depth slices</strong>, thin near the camera and thick far away (Wronski, 2014):</li>
+</ul>
+<p>$$z(s) = \text{near} + (\text{far} - \text{near}), s^2$$</p>
+<p>The 64 slices sit side by side in a 2D texture (8 × 8).</p>
+<div class="markdown-heading"><h2 class="heading-element">Three stages</h2><a id="user-content-three-stages" class="anchor" aria-label="Permalink: Three stages" href="#three-stages"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p><strong>1. Scattering.</strong> For each cell: how much fog there is and how much light it sends to the camera.</p>
+<div class="highlight highlight-source-hlsl"><pre><span class="pl-k">float</span> density = _FogShape.x * <span class="pl-c1">exp</span>(-height * _FogShape.z);   <span class="pl-c">// thicker low down</span>
+<span class="pl-c">// drifting banks: multiply by a noise that moves with the wind</span>
+light = ambient + sun * shadow * cookie * phase + localLights;</pre></div>
+<p>The sun shadow is URP's own shadow map: <strong>light shafts</strong> between pillars and trees come from it.</p>
+<p><strong>2. Integration (compute shader).</strong> Adds the cells from front to back. Inside each step the fog dims the light it makes itself; the
+energy conserving form (Hillaire, 2015) is:</p>
+<div class="highlight highlight-source-hlsl"><pre><span class="pl-k">float</span> stepTransmittance = <span class="pl-c1">exp</span>(-scatter.a * stepLength);
+light += transmittance * (<span class="pl-c1">1.0</span> - stepTransmittance) * scatter.rgb / <span class="pl-c1">max</span>(scatter.a, <span class="pl-c1">0.00001</span>);
+transmittance *= stepTransmittance;
+_FogIntegrated[at] = <span class="pl-k">float4</span>(light, transmittance);</pre></div>
+<p>Each slice then holds "everything between the camera and here".</p>
+<p><strong>3. Composite.</strong> Each pixel reads the grid at the depth of the scene. Because the read is per pixel, edges stay sharp.</p>
+<div class="markdown-heading"><h2 class="heading-element">No grain</h2><a id="user-content-no-grain" class="anchor" aria-label="Permalink: No grain" href="#no-grain"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>Every frame the cell is sampled at a different place (depth by the golden ratio, sideways by a quasi-random sequence) and mixed with the
+previous frame, reprojected. Over time each cell "sees" many points.</p>
+<div class="markdown-heading"><h2 class="heading-element">God rays</h2><a id="user-content-god-rays" class="anchor" aria-label="Permalink: God rays" href="#god-rays"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>A separate screen space effect (Mitchell, GPU Gems 3): in a quarter size picture, each pixel takes 32 samples <strong>toward the sun on
+screen</strong>, adding only sky. Where an object or a cloud is, nothing is added, and the rays appear by themselves. The result is applied with
+a screen blend, which brightens without burning to white.</p>
+<h2>Try it</h2><div class="demo" data-demo="slices"></div><nav class="pager"><a href="03-clouds.html">← 3. Clouds</a><a href="05-shadows.html">5. Shadows and transparents →</a></nav></article></div>
+<footer>HDRP-style effects written for URP. No HDRP code; not affiliated with Unity.<br><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">GitHub</a> · MIT</footer>
+<script src="../assets/demos.js"></script>
+<script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
+<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"dark"});</script>
+</body>
+</html>

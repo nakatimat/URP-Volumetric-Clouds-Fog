@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2. Noise · URP Clouds &amp; Fog</title>
+<meta name="description" content="Volumetric clouds and fog for Unity 6 + URP, written from scratch. See how they work inside, play with the ideas and take the code.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="top"><b><a href="../index.html">☁ URP Clouds &amp; Fog</a></b>
+<a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">Code</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">Wiki</a><a href="../pt/02-ruidos.html">Português</a></header>
+<div class="book"><aside><a href="index.html">Contents</a><a class="" href="01-overview.html">1. Overview</a><a class="on" href="02-noise.html">2. Noise</a><a class="" href="03-clouds.html">3. Clouds</a><a class="" href="04-fog.html">4. Fog and sun rays</a><a class="" href="05-shadows.html">5. Shadows and transparents</a><a class="" href="06-problems.html">6. Problems and fixes</a></aside><article><h1>2. Noise</h1><blockquote>
+<p><strong>In one sentence:</strong> The shape of the clouds is computed once, stored in a 3D texture and only looked up in game.</p>
+</blockquote>
+<div class="markdown-heading"><h2 class="heading-element">Why bake</h2><a id="user-content-why-bake" class="anchor" aria-label="Permalink: Why bake" href="#why-bake"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>3D noise is expensive to compute, and the march asks for density millions of times per frame. So the noise is computed <strong>once</strong>, in the
+editor, and stored in 3D textures that tile in all directions. At run time the shader only reads it.</p>
+<div class="markdown-heading"><h2 class="heading-element">Two ingredients</h2><a id="user-content-two-ingredients" class="anchor" aria-label="Permalink: Two ingredients" href="#two-ingredients"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<ul>
+<li>
+<strong>Value noise at several scales (fBm):</strong> soft blobs. The "body".</li>
+<li>
+<strong>Cellular noise (Worley, 1996):</strong> distance to the nearest random point. Inverted, it gives round puffs, the cauliflower of clouds.</li>
+</ul>
+<p>The main shape (<code>CloudsShape3D</code>, 128³) is fBm with its floor raised by the cells, the <strong>Perlin-Worley</strong> of Schneider (2015):</p>
+<div class="highlight highlight-source-cs"><pre><span class="pl-smi">float</span> <span class="pl-s1">billows</span> <span class="pl-c1">=</span> <span class="pl-s1">Fbm</span><span class="pl-kos">(</span><span class="pl-s1">p</span><span class="pl-kos">,</span> <span class="pl-c1">4</span><span class="pl-kos">,</span> <span class="pl-c1">4</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
+<span class="pl-smi">float</span> <span class="pl-s1">cells</span> <span class="pl-c1">=</span> <span class="pl-kos">(</span><span class="pl-c1">1f</span> <span class="pl-c1">-</span> <span class="pl-s1">Worley</span><span class="pl-kos">(</span><span class="pl-s1">p</span><span class="pl-kos">,</span> <span class="pl-c1">4</span><span class="pl-kos">)</span><span class="pl-kos">)</span> <span class="pl-c1">*</span> <span class="pl-c1">0.625f</span> <span class="pl-c1">+</span> <span class="pl-kos">(</span><span class="pl-c1">1f</span> <span class="pl-c1">-</span> <span class="pl-s1">Worley</span><span class="pl-kos">(</span><span class="pl-s1">p</span><span class="pl-kos">,</span> <span class="pl-c1">8</span><span class="pl-kos">)</span><span class="pl-kos">)</span> <span class="pl-c1">*</span> <span class="pl-c1">0.25f</span> <span class="pl-c1">+</span> <span class="pl-kos">(</span><span class="pl-c1">1f</span> <span class="pl-c1">-</span> <span class="pl-s1">Worley</span><span class="pl-kos">(</span><span class="pl-s1">p</span><span class="pl-kos">,</span> <span class="pl-c1">16</span><span class="pl-kos">)</span><span class="pl-kos">)</span> <span class="pl-c1">*</span> <span class="pl-c1">0.125f</span><span class="pl-kos">;</span>
+<span class="pl-k">return</span> <span class="pl-s1">Mathf</span><span class="pl-kos">.</span><span class="pl-en">InverseLerp</span><span class="pl-kos">(</span><span class="pl-s1">cells</span> <span class="pl-c1">-</span> <span class="pl-c1">1f</span><span class="pl-kos">,</span> <span class="pl-c1">1f</span><span class="pl-kos">,</span> <span class="pl-s1">billows</span><span class="pl-kos">)</span><span class="pl-kos">;</span></pre></div>
+<p>The detail (<code>CloudsDetail3D</code>, 32³) is small cellular noise used to <strong>eat into the edges</strong>. The fog has its own texture,
+<code>CloudsNoise3D</code> (64³).</p>
+<div class="markdown-heading"><h2 class="heading-element">The equalisation trick</h2><a id="user-content-the-equalisation-trick" class="anchor" aria-label="Permalink: The equalisation trick" href="#the-equalisation-trick"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>Added up noise bunches in the middle: almost every value is near 0.5. A "sky coverage" slider would then do nothing over much of its
+range and then change everything at once.</p>
+<p>The fix is to <strong>equalise</strong>: sort all values and replace each by its rank. After that every value from 0 to 1 is equally common, and
+"coverage" means <strong>a share of the sky</strong>.</p>
+<div class="highlight highlight-source-cs"><pre><span class="pl-s1">System</span><span class="pl-kos">.</span><span class="pl-s1">Array</span><span class="pl-kos">.</span><span class="pl-en">Sort</span><span class="pl-kos">(</span><span class="pl-s1">sorted</span><span class="pl-kos">,</span> <span class="pl-s1">order</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
+<span class="pl-k">for</span> <span class="pl-kos">(</span><span class="pl-smi">int</span> <span class="pl-s1">rank</span> <span class="pl-c1">=</span> <span class="pl-c1">0</span><span class="pl-kos">;</span> <span class="pl-s1">rank</span> <span class="pl-c1">&lt;</span> <span class="pl-s1">order</span><span class="pl-kos">.</span><span class="pl-s1">Length</span><span class="pl-kos">;</span> <span class="pl-s1">rank</span><span class="pl-c1">++</span><span class="pl-kos">)</span>
+<span class="pl-kos">{</span>
+    <span class="pl-s1">bytes</span><span class="pl-kos">[</span><span class="pl-s1">order</span><span class="pl-kos">[</span><span class="pl-s1">rank</span><span class="pl-kos">]</span><span class="pl-kos">]</span> <span class="pl-c1">=</span> <span class="pl-kos">(</span><span class="pl-smi">byte</span><span class="pl-kos">)</span><span class="pl-kos">(</span><span class="pl-s1">rank</span> <span class="pl-c1">*</span> <span class="pl-c1">256L</span> <span class="pl-c1">/</span> <span class="pl-s1">order</span><span class="pl-kos">.</span><span class="pl-s1">Length</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
+<span class="pl-kos">}</span></pre></div>
+<div class="markdown-heading"><h2 class="heading-element">Mip levels</h2><a id="user-content-mip-levels" class="anchor" aria-label="Permalink: Mip levels" href="#mip-levels"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>The texture keeps smaller versions. Far away the shader reads a smaller one; without it the horizon sparkles, because one march step
+jumps over many details.</p>
+<h2>Try it</h2><div class="demo" data-demo="coverage"></div><nav class="pager"><a href="01-overview.html">← 1. Overview</a><a href="03-clouds.html">3. Clouds →</a></nav></article></div>
+<footer>HDRP-style effects written for URP. No HDRP code; not affiliated with Unity.<br><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">GitHub</a> · MIT</footer>
+<script src="../assets/demos.js"></script>
+<script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
+<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"dark"});</script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3. Nuvens · URP Clouds &amp; Fog</title>
+<meta name="description" content="Nuvens e névoa volumétricas para Unity 6 + URP, escritas do zero. Veja como funcionam por dentro, brinque com as ideias e leve o código.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="top"><b><a href="../pt/index.html">☁ URP Clouds &amp; Fog</a></b>
+<a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">Código</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">Wiki</a><a href="../en/03-clouds.html">English</a></header>
+<div class="book"><aside><a href="index.html">Sumário</a><a class="" href="01-visao-geral.html">1. Visão geral</a><a class="" href="02-ruidos.html">2. Ruídos</a><a class="on" href="03-nuvens.html">3. Nuvens</a><a class="" href="04-nevoa.html">4. Névoa e raios de sol</a><a class="" href="05-sombras.html">5. Sombras e transparentes</a><a class="" href="06-problemas.html">6. Problemas e correções</a></aside><article><h1>3. Nuvens</h1><blockquote>
+<p><strong>Em uma frase:</strong> Cada pixel de céu atravessa a camada de nuvens perguntando quanta nuvem há e quanta luz do sol chega ali.</p>
+</blockquote>
+<div class="markdown-heading"><h2 class="heading-element">Uma camada sobre uma bola</h2><a id="user-content-uma-camada-sobre-uma-bola" class="anchor" aria-label="Permalink: Uma camada sobre uma bola" href="#uma-camada-sobre-uma-bola"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>As nuvens vivem entre duas altitudes. Se a camada fosse plana, nunca encontraria o horizonte. Por isso ela é tratada como casca de uma
+bola enorme (600 km de raio): longe da câmera a altitude ganha um termo $d^2 / 2R$, e as nuvens <strong>descem até o horizonte</strong>.</p>
+<p>Para cada pixel de céu, o shader calcula onde o raio entra e sai da camada e divide esse trecho em passos. Raios rasantes
+atravessam quilômetros, então o trecho é limitado a 8 km.</p>
+<div class="markdown-heading"><h2 class="heading-element">Densidade</h2><a id="user-content-densidade" class="anchor" aria-label="Permalink: Densidade" href="#densidade"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<div class="highlight highlight-source-hlsl"><pre><span class="pl-k">float</span> profile = <span class="pl-c1">smoothstep</span>(<span class="pl-c1">0.0</span>, <span class="pl-c1">0.1</span>, height01) * <span class="pl-c1">smoothstep</span>(<span class="pl-c1">1.0</span>, <span class="pl-c1">0.35</span>, height01);  <span class="pl-c">// base reta, topo que afina</span>
+<span class="pl-k">float</span> threshold = <span class="pl-c1">1.0</span> - coverage * <span class="pl-c1">0.75</span>;
+<span class="pl-k">float</span> density = <span class="pl-c1">saturate</span>((shape * profile - threshold) / <span class="pl-c1">max</span>(<span class="pl-c1">1.0</span> - threshold, <span class="pl-c1">0.05</span>) * <span class="pl-c1">2.4</span>);</pre></div>
+<p>Depois o detalhe <strong>subtrai</strong> das bordas. Embaixo ele é usado de um jeito (fiapos) e em cima invertido (bolhas redondas).
+Acima de 0,9 de cobertura o limiar cai de propósito, para o céu poder <strong>fechar</strong>.</p>
+<div class="markdown-heading"><h2 class="heading-element">Luz</h2><a id="user-content-luz" class="anchor" aria-label="Permalink: Luz" href="#luz"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>Em cada ponto com nuvem, o shader dá mais alguns passos <strong>na direção do sol</strong> para saber quanta nuvem há no caminho (a profundidade
+óptica $\tau$).</p>
+<p>Só Beer-Lambert deixaria o miolo preto. Nuvem de verdade espalha a luz muitas vezes lá dentro. A aproximação (Wrenninge, 2013) soma
+três versões da mesma conta, cada uma indo mais fundo e pesando menos:</p>
+<p>$$E(\tau) = \frac{\sum_{i=0}^{2} 0{,}5^{,i}; e^{-\tau, 0{,}5^{,i}}}{1{,}75}$$</p>
+<p>Outros temperos:</p>
+<ul>
+<li>
+<strong>Powder</strong> (Schneider): $1 - e^{-2\tau}$ escurece as bordinhas vistas de frente para o sol e dá volume.</li>
+<li>
+<strong>Fase de Henyey-Greenstein:</strong> a luz se espalha mais para a frente. Um lóbulo à frente e um atrás produzem a <strong>borda prateada</strong> quando
+o sol está atrás da nuvem.</li>
+<li>
+<strong>Ambiente:</strong> cor do céu em cima, cor do chão embaixo, para o lado de sombra não ficar chapado.</li>
+</ul>
+<div class="markdown-heading"><h2 class="heading-element">Juntando os passos</h2><a id="user-content-juntando-os-passos" class="anchor" aria-label="Permalink: Juntando os passos" href="#juntando-os-passos"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<div class="highlight highlight-source-hlsl"><pre><span class="pl-k">float</span> stepAbsorbed = <span class="pl-c1">1.0</span> - <span class="pl-c1">exp</span>(-density * Extinction * stepLength);
+scattered += transmittance * stepAbsorbed * light;
+transmittance *= <span class="pl-c1">1.0</span> - stepAbsorbed;
+<span class="pl-k">if</span> (transmittance &lt; <span class="pl-c1">0.01</span>) <span class="pl-k">break</span>;   <span class="pl-c">// já não se vê nada atrás: pode parar</span></pre></div>
+<p>A saída é a luz (<code>rgb</code>) e a transmitância (<code>a</code>). A composição usa <code>Blend One SrcAlpha</code>: <strong>nuvem + céu × transmitância</strong>.</p>
+<div class="markdown-heading"><h2 class="heading-element">Barateando e limpando</h2><a id="user-content-barateando-e-limpando" class="anchor" aria-label="Permalink: Barateando e limpando" href="#barateando-e-limpando"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<table>
+<thead>
+<tr>
+<th>Técnica</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Imagem menor</td>
+<td>marcha em meia resolução (ou um quarto)</td>
+</tr>
+<tr>
+<td>Jitter</td>
+<td>cada pixel começa num deslocamento diferente, e muda a cada quadro (Jimenez, 2014)</td>
+</tr>
+<tr>
+<td>Borrão com profundidade</td>
+<td>alisa o grão sem vazar por cima das bordas da cena</td>
+</tr>
+<tr>
+<td>Histórico</td>
+<td>92% da imagem anterior, movida para onde a nuvem está agora</td>
+</tr>
+</tbody>
+</table>
+<p>O histórico é o que mais ajuda: ele soma, ao longo dos quadros, amostras que um quadro só não daria. O shader descobre onde aquele
+pedaço de nuvem estava na tela anterior (câmera <strong>e</strong> vento se moveram) e <strong>limita</strong> a cor antiga ao intervalo dos vizinhos atuais,
+para nada deixar rastro.</p>
+<div class="markdown-heading"><h2 class="heading-element">Limite de brilho</h2><a id="user-content-limite-de-brilho" class="anchor" aria-label="Permalink: Limite de brilho" href="#limite-de-brilho"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p><code>SoftLimit</code> comprime só o que passa de 60% do limite e escala os três canais juntos, preservando a cor. Funciona com ou sem tonemapping.</p>
+<div class="markdown-heading"><h2 class="heading-element">Qualidade</h2><a id="user-content-qualidade" class="anchor" aria-label="Permalink: Qualidade" href="#qualidade"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<table>
+<thead>
+<tr>
+<th>Nível</th>
+<th>Passos</th>
+<th>Passos de luz</th>
+<th>Resolução mínima</th>
+<th>Detalhe</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Low</td>
+<td>12</td>
+<td>2</td>
+<td>1/4</td>
+<td>não</td>
+</tr>
+<tr>
+<td>Medium</td>
+<td>20</td>
+<td>3</td>
+<td>1/2</td>
+<td>sim</td>
+</tr>
+<tr>
+<td>High</td>
+<td>o do Volume</td>
+<td>o do Volume</td>
+<td>a do Volume</td>
+<td>sim</td>
+</tr>
+</tbody>
+</table>
+<h2>Experimente</h2><div class="demo" data-demo="beer"></div><nav class="pager"><a href="02-ruidos.html">← 2. Ruídos</a><a href="04-nevoa.html">4. Névoa e raios de sol →</a></nav></article></div>
+<footer>Efeitos no estilo do HDRP escritos para URP. Sem código do HDRP; sem vínculo com a Unity.<br><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">GitHub</a> · MIT</footer>
+<script src="../assets/demos.js"></script>
+<script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
+<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"dark"});</script>
+</body>
+</html>

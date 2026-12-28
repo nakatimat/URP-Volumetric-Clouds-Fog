@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3. Clouds · URP Clouds &amp; Fog</title>
+<meta name="description" content="Volumetric clouds and fog for Unity 6 + URP, written from scratch. See how they work inside, play with the ideas and take the code.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="top"><b><a href="../index.html">☁ URP Clouds &amp; Fog</a></b>
+<a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">Code</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">Wiki</a><a href="../pt/03-nuvens.html">Português</a></header>
+<div class="book"><aside><a href="index.html">Contents</a><a class="" href="01-overview.html">1. Overview</a><a class="" href="02-noise.html">2. Noise</a><a class="on" href="03-clouds.html">3. Clouds</a><a class="" href="04-fog.html">4. Fog and sun rays</a><a class="" href="05-shadows.html">5. Shadows and transparents</a><a class="" href="06-problems.html">6. Problems and fixes</a></aside><article><h1>3. Clouds</h1><blockquote>
+<p><strong>In one sentence:</strong> Each sky pixel crosses the cloud layer asking how much cloud there is and how much sunlight reaches it.</p>
+</blockquote>
+<div class="markdown-heading"><h2 class="heading-element">A layer on a ball</h2><a id="user-content-a-layer-on-a-ball" class="anchor" aria-label="Permalink: A layer on a ball" href="#a-layer-on-a-ball"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>Clouds live between two altitudes. A flat layer would never meet the horizon, so it is treated as a shell on a huge ball (600 km
+radius): away from the camera the altitude gains a $d^2 / 2R$ term and clouds <strong>come down to the horizon</strong>.</p>
+<p>For each sky pixel the shader finds where the ray enters and leaves the layer and splits that stretch into steps. Grazing rays cross
+kilometres, so the stretch is capped at 8 km.</p>
+<div class="markdown-heading"><h2 class="heading-element">Density</h2><a id="user-content-density" class="anchor" aria-label="Permalink: Density" href="#density"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<div class="highlight highlight-source-hlsl"><pre><span class="pl-k">float</span> profile = <span class="pl-c1">smoothstep</span>(<span class="pl-c1">0.0</span>, <span class="pl-c1">0.1</span>, height01) * <span class="pl-c1">smoothstep</span>(<span class="pl-c1">1.0</span>, <span class="pl-c1">0.35</span>, height01);  <span class="pl-c">// flat bottom, thinning top</span>
+<span class="pl-k">float</span> threshold = <span class="pl-c1">1.0</span> - coverage * <span class="pl-c1">0.75</span>;
+<span class="pl-k">float</span> density = <span class="pl-c1">saturate</span>((shape * profile - threshold) / <span class="pl-c1">max</span>(<span class="pl-c1">1.0</span> - threshold, <span class="pl-c1">0.05</span>) * <span class="pl-c1">2.4</span>);</pre></div>
+<p>Then the detail <strong>subtracts</strong> from the edges, one way at the bottom (wisps) and inverted higher up (round puffs). Above 0.9 coverage the
+threshold drops on purpose so the sky can <strong>close</strong>.</p>
+<div class="markdown-heading"><h2 class="heading-element">Light</h2><a id="user-content-light" class="anchor" aria-label="Permalink: Light" href="#light"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>At each point inside a cloud the shader takes a few more steps <strong>toward the sun</strong> to find how much cloud is in the way (the optical
+depth $\tau$).</p>
+<p>Beer-Lambert alone would leave the middle black. Real clouds scatter light many times inside. The approximation (Wrenninge, 2013) adds
+three versions of the same formula, each reaching deeper and weighing less:</p>
+<p>$$E(\tau) = \frac{\sum_{i=0}^{2} 0.5^{,i}; e^{-\tau, 0.5^{,i}}}{1.75}$$</p>
+<p>Also:</p>
+<ul>
+<li>
+<strong>Powder</strong> (Schneider): $1 - e^{-2\tau}$ darkens thin edges facing the sun and gives volume.</li>
+<li>
+<strong>Henyey-Greenstein phase:</strong> light scatters mostly forward. One lobe forward and one back make the <strong>silver lining</strong> when the sun is
+behind the cloud.</li>
+<li>
+<strong>Ambient:</strong> sky colour on top, ground colour below, so the shaded side is not flat.</li>
+</ul>
+<div class="markdown-heading"><h2 class="heading-element">Joining the steps</h2><a id="user-content-joining-the-steps" class="anchor" aria-label="Permalink: Joining the steps" href="#joining-the-steps"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<div class="highlight highlight-source-hlsl"><pre><span class="pl-k">float</span> stepAbsorbed = <span class="pl-c1">1.0</span> - <span class="pl-c1">exp</span>(-density * Extinction * stepLength);
+scattered += transmittance * stepAbsorbed * light;
+transmittance *= <span class="pl-c1">1.0</span> - stepAbsorbed;
+<span class="pl-k">if</span> (transmittance &lt; <span class="pl-c1">0.01</span>) <span class="pl-k">break</span>;   <span class="pl-c">// nothing behind is visible any more</span></pre></div>
+<p>The output is light (<code>rgb</code>) and transmittance (<code>a</code>). The composite uses <code>Blend One SrcAlpha</code>: <strong>cloud + sky × transmittance</strong>.</p>
+<div class="markdown-heading"><h2 class="heading-element">Making it cheap and clean</h2><a id="user-content-making-it-cheap-and-clean" class="anchor" aria-label="Permalink: Making it cheap and clean" href="#making-it-cheap-and-clean"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<table>
+<thead>
+<tr>
+<th>Technique</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Smaller picture</td>
+<td>marched at half (or quarter) resolution</td>
+</tr>
+<tr>
+<td>Jitter</td>
+<td>each pixel starts at a different offset, changing every frame (Jimenez, 2014)</td>
+</tr>
+<tr>
+<td>Depth aware blur</td>
+<td>smooths the grain without bleeding over scene edges</td>
+</tr>
+<tr>
+<td>History</td>
+<td>92% of the previous picture, moved to where the cloud is now</td>
+</tr>
+</tbody>
+</table>
+<p>History helps the most: over frames it adds up samples a single frame could not afford. The shader finds where that piece of cloud was
+on screen before (camera <strong>and</strong> wind moved) and <strong>clamps</strong> the old colour to the range of its current neighbours, so nothing trails.</p>
+<div class="markdown-heading"><h2 class="heading-element">Brightness limit</h2><a id="user-content-brightness-limit" class="anchor" aria-label="Permalink: Brightness limit" href="#brightness-limit"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p><code>SoftLimit</code> compresses only what is above 60% of the limit and scales the three channels together, keeping the hue. It works with or
+without tone mapping.</p>
+<div class="markdown-heading"><h2 class="heading-element">Quality</h2><a id="user-content-quality" class="anchor" aria-label="Permalink: Quality" href="#quality"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Steps</th>
+<th>Light steps</th>
+<th>Smallest divisor</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Low</td>
+<td>12</td>
+<td>2</td>
+<td>1/4</td>
+<td>no</td>
+</tr>
+<tr>
+<td>Medium</td>
+<td>20</td>
+<td>3</td>
+<td>1/2</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>High</td>
+<td>the Volume's</td>
+<td>the Volume's</td>
+<td>the Volume's</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table>
+<h2>Try it</h2><div class="demo" data-demo="beer"></div><nav class="pager"><a href="02-noise.html">← 2. Noise</a><a href="04-fog.html">4. Fog and sun rays →</a></nav></article></div>
+<footer>HDRP-style effects written for URP. No HDRP code; not affiliated with Unity.<br><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">GitHub</a> · MIT</footer>
+<script src="../assets/demos.js"></script>
+<script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
+<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"dark"});</script>
+</body>
+</html>
