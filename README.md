@@ -1,8 +1,12 @@
 # URP Volumetric Clouds & Fog
 
+## BRING UNITY HDRP INTO YOUR URP PROJECT!
+
+*HDRP-style volumetric clouds and fog, written from scratch for URP. No HDRP code; not affiliated with Unity.*
+
 Raymarched volumetric clouds and volumetric fog for **Unity 6 (6000.3) + URP 17.3**, Render Graph.
 
-[Português](README.pt-BR.md)
+[Português](README.pt-BR.md) · [**The book: how it works inside**](Docs/Book/en/README.md)
 
 ![Clouds and fog lit by a low sun](Docs/Images/colonnade.png)
 

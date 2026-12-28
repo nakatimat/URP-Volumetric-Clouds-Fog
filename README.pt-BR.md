@@ -1,8 +1,12 @@
 # URP Volumetric Clouds & Fog
 
+## BRING UNITY HDRP INTO YOUR URP PROJECT!
+
+*Nuvens e névoa volumétricas no estilo do HDRP, escritas do zero para URP. Sem código do HDRP; sem vínculo com a Unity.*
+
 Nuvens e névoa volumétricas com raymarching para **Unity 6 (6000.3) + URP 17.3**, em Render Graph.
 
-[English](README.md)
+[English](README.md) · [**O livro: como funciona por dentro**](Docs/Book/pt-BR/README.md)
 
 ![Nuvens e névoa com sol baixo](Docs/Images/colonnade.png)
 
