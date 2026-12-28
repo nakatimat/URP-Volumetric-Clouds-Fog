@@ -14,16 +14,16 @@ namespace Clouds
         private const int Size = 512;
         private const float Metres = 6000f;
 
-        private readonly Material material;
-        private readonly VolumetricCloudsPass clouds;
-        private RTHandle texture;
-        private Light sun;
-        private VolumetricCloudsVolume volume;
+        private readonly Material _material;
+        private readonly VolumetricCloudsPass _clouds;
+        private RTHandle _texture;
+        private Light _sun;
+        private VolumetricCloudsVolume _volume;
 
         public CloudsShadowPass(Material material, VolumetricCloudsPass clouds)
         {
-            this.material = material;
-            this.clouds = clouds;
+            _material = material;
+            _clouds = clouds;
             profilingSampler = new ProfilingSampler("Volumetric Clouds Shadow");
             // Before anything is lit.
             renderPassEvent = RenderPassEvent.BeforeRendering;
@@ -39,21 +39,16 @@ namespace Clouds
                 Remove();
                 return false;
             }
-            if (texture == null || texture.rt == null)
-            {
-                texture?.Release();
-                texture = RTHandles.Alloc(Size, Size, GraphicsFormat.R8_UNorm, filterMode: FilterMode.Bilinear, wrapMode: TextureWrapMode.Clamp,
-                    name: "_CloudsShadow");
-            }
+            EnsureTexture();
             // A cookie someone else put on the sun is left alone.
-            if (light.cookie != null && light.cookie != texture.rt)
+            if (light.cookie != null && light.cookie != _texture.rt)
             {
                 return false;
             }
-            sun = light;
-            volume = settings;
-            sun.cookie = texture.rt;
-            UniversalAdditionalLightData data = sun.GetUniversalAdditionalLightData();
+            _sun = light;
+            _volume = settings;
+            _sun.cookie = _texture.rt;
+            UniversalAdditionalLightData data = _sun.GetUniversalAdditionalLightData();
             if (data.lightCookieSize != new Vector2(Metres, Metres))
             {
                 data.lightCookieSize = new Vector2(Metres, Metres);
@@ -61,13 +56,23 @@ namespace Clouds
             return true;
         }
 
+        private void EnsureTexture()
+        {
+            if (_texture == null || _texture.rt == null)
+            {
+                _texture?.Release();
+                _texture = RTHandles.Alloc(Size, Size, GraphicsFormat.R8_UNorm, filterMode: FilterMode.Bilinear, wrapMode: TextureWrapMode.Clamp,
+                    name: "_CloudsShadow");
+            }
+        }
+
         public void Remove()
         {
-            if (sun != null && texture != null && sun.cookie == texture.rt)
+            if (_sun != null && _texture != null && _sun.cookie == _texture.rt)
             {
-                sun.cookie = null;
+                _sun.cookie = null;
             }
-            sun = null;
+            _sun = null;
         }
 
         private sealed class Data
@@ -78,22 +83,22 @@ namespace Clouds
         public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData)
         {
             UniversalCameraData cameraData = frameData.Get<UniversalCameraData>();
-            clouds.SetMaterialProperties(volume, CloudsQuality.Get(CloudsQuality.Level),
-                Mathf.Max((int)volume.resolution.value, CloudsQuality.Get(CloudsQuality.Level).minDivisor));
-            Transform t = sun.transform;
+            _clouds.SetMaterialProperties(_volume, CloudsQuality.Get(CloudsQuality.Level),
+                Mathf.Max((int)_volume.resolution.value, CloudsQuality.Get(CloudsQuality.Level).minDivisor));
+            Transform t = _sun.transform;
             Vector3 position = t.position;
-            material.SetVector("_CloudsShadowOrigin", new Vector4(position.x, position.y, position.z, Metres));
-            material.SetVector("_CloudsShadowRight", t.right);
-            material.SetVector("_CloudsShadowUp", t.up);
-            material.SetVector("_CloudsShadowToSun", -t.forward);
-            Vector2 offset = sun.GetUniversalAdditionalLightData().lightCookieOffset;
-            material.SetVector("_CloudsShadowSetup", new Vector4(offset.x, offset.y, volume.shadowStrength.value,
-                volume.shadowSize.value > 0f ? volume.cloudSize.value / volume.shadowSize.value : 1f));
+            _material.SetVector("_CloudsShadowOrigin", new Vector4(position.x, position.y, position.z, Metres));
+            _material.SetVector("_CloudsShadowRight", t.right);
+            _material.SetVector("_CloudsShadowUp", t.up);
+            _material.SetVector("_CloudsShadowToSun", -t.forward);
+            Vector2 offset = _sun.GetUniversalAdditionalLightData().lightCookieOffset;
+            _material.SetVector("_CloudsShadowSetup", new Vector4(offset.x, offset.y, _volume.shadowStrength.value,
+                _volume.shadowSize.value > 0f ? _volume.cloudSize.value / _volume.shadowSize.value : 1f));
 
             using (IRasterRenderGraphBuilder builder = renderGraph.AddRasterRenderPass("Clouds Ground Shadow", out Data passData, profilingSampler))
             {
-                passData.material = material;
-                builder.SetRenderAttachment(renderGraph.ImportTexture(texture), 0, AccessFlags.WriteAll);
+                passData.material = _material;
+                builder.SetRenderAttachment(renderGraph.ImportTexture(_texture), 0, AccessFlags.WriteAll);
                 builder.AllowPassCulling(false);
                 builder.SetRenderFunc(static (Data d, RasterGraphContext context) =>
                     context.cmd.DrawProcedural(Matrix4x4.identity, d.material, ShadowShaderPass, MeshTopology.Triangles, 3, 1));
@@ -103,8 +108,8 @@ namespace Clouds
         public void Dispose()
         {
             Remove();
-            texture?.Release();
-            texture = null;
+            _texture?.Release();
+            _texture = null;
         }
     }
 }
