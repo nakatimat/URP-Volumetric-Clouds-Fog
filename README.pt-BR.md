@@ -6,7 +6,7 @@
 
 Nuvens e névoa volumétricas com raymarching para **Unity 6 (6000.3) + URP 17.3**, em Render Graph.
 
-[English](README.md) · [**Site com demonstrações**](https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/pt/) · [**O livro: como funciona por dentro**](https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki)
+[English](README.md) · [**Site com demonstrações**](https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/pt/) · [**Documento técnico**](https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki)
 
 ![Nuvens e névoa com sol baixo](Docs/Images/colonnade.png)
 

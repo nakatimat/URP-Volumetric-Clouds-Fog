@@ -6,7 +6,7 @@
 
 Raymarched volumetric clouds and volumetric fog for **Unity 6 (6000.3) + URP 17.3**, Render Graph.
 
-[Português](README.pt-BR.md) · [**Website with demos**](https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/) · [**The book: how it works inside**](https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki)
+[Português](README.pt-BR.md) · [**Website with demos**](https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/) · [**Technical document**](https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki)
 
 ![Clouds and fog lit by a low sun](Docs/Images/colonnade.png)
 
