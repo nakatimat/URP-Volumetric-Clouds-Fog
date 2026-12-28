@@ -27,6 +27,7 @@ Nuvens e névoa volumétricas com raymarching para **Unity 6 (6000.3) + URP 17.3
 - Queda por altura, bancos de névoa que se movem e filtro que respeita a profundidade.
 - God rays opcionais em screen space, que somem atrás de objetos e nuvens.
 - Objetos transparentes recebem a névoa da própria distância.
+- Uma névoa baixa que os corpos empurram, e que pulos e golpes fazem rolar em ondas.
 - `Max Brightness` impede que nuvens e névoa estourem no branco, com ou sem tonemapping.
 
 ## Instalar
@@ -69,8 +70,14 @@ ligados no asset da URP. Um sol que já tenha um cookie seu não é alterado.
 
 ## Névoa em objetos transparentes
 
-A névoa é desenhada antes dos objetos transparentes, e cada um soma a névoa da própria distância. Use os shaders
-`nakatimat/Fog/Particle` ou `nakatimat/Fog/Glass`, ou acrescente no seu, depois do `Core.hlsl` da URP:
+A névoa é desenhada antes dos objetos transparentes, e cada um soma a névoa da própria distância. Pronto para usar:
+
+- **Material:** shader `nakatimat/Fog/Transparent` (material `Fog_Transparent`), com alpha ou aditivo.
+- **Partículas:** shader `nakatimat/Fog/Particle` (material `Fog_Particle`). `Lit`, `Blending` e `Torn edges` vão de faíscas a respingos.
+- **Shader Graph:** coloque o sub graph `Volumetric Fog` entre a sua cor e a saída `Base Color` de um graph Unlit transparente.
+- **Vidro:** `nakatimat/Fog/Glass`.
+
+Ou acrescente no seu shader, depois do `Core.hlsl` da URP:
 
 ```hlsl
 #include "Assets/_Nakatimat/CloudsFog/Shaders/FogTransparent.hlsl"
@@ -82,12 +89,37 @@ color.rgb = ApplyVolumetricFogAdditive(color.rgb, input.positionCS, input.positi
 Shader transparente sem isso não recebe névoa. Se a sua cena depende da névoa desenhada por cima deles, desligue
 `Before Transparents` na renderer feature Volumetric Fog.
 
+## Névoa interativa no chão
+
+Uma camada baixa de névoa empurrada por tudo o que passa por ela, simulada na placa de vídeo. Dê Play na cena de demonstração para ver
+uma bola atravessando.
+
+1. Coloque um componente **Interactive Fog** (nakatimat > Fog) num objeto na altura do chão. `Size` é a caixa onde a névoa vive.
+2. Mexa nela: **Fog Body Disturber** num personagem (arraste os ossos; as duas mãos podem dividir uma parte) ou **Fog Disturber** num
+   objeto avulso.
+3. Lance uma onda por código, para um pulo ou um golpe forte:
+
+```csharp
+fog.Burst(position, radius, strength);
+```
+
+| Ajuste | O que muda |
+|---|---|
+| `Coverage`, `Bank Size` | quanto do chão tem névoa e a largura das manchas |
+| `Density`, `Layer Height`, `Wisps` | espessura, altura e quanto ela parece rasgada |
+| `Drag`, `Heap` | até onde um corpo carrega a névoa e quanto se acumula à frente |
+| `Clearing`, `Refill` | quanto afina atrás de um corpo e a velocidade da volta |
+
+Precisa da **Volumetric Fog Renderer Feature** e usa a luz e a cor do mesmo `VolumetricFogVolume`. Em área aberta, `Follow` mantém a
+caixa no jogador, `Terrain` deita a névoa sobre os morros e `Mask` marca onde ela pode ficar.
+
 ## Limites
 
 - As nuvens só são vistas de baixo.
 - Luzes pontuais e spots na névoa precisam de Forward+ (ou Deferred+).
 - Objetos transparentes só recebem névoa com shaders que a pedem.
 - A névoa precisa de suporte a compute shader.
+- Névoa interativa: uma caixa por cena, sem obstáculos na simulação (as ondas atravessam pilares) e sem efeito sobre objetos transparentes.
 - Sem câmera ortográfica, sem Compatibility Mode, não testado em VR.
 
 ## Referências

@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.2.0] - 2026-12-28
+
+### Added
+- Walk through a low ground fog and push it ahead of you.
+- Send rings rolling through the mist with jumps and blows.
+- Watch a wandering ball stir the fog in the demo.
+- Dress your own materials and particles in mist with ready-made shaders.
+
+### Fixed
+- Dark walls no longer glow with stripes of light.
+- Sun rays now shine through glass and particles.
+
 ## [1.1.0] - 2026-12-27
 
 ### Added
