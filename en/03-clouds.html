@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>3. Clouds · Clouds and fog in URP, a notebook</title>
-<meta name="description" content="Notes on how we made volumetric clouds and fog for Unity 6, with sketches you can poke.">
+<title>3. Clouds · Clouds and fog in URP · technical document</title>
+<meta name="description" content="Technical document on how volumetric clouds and fog were built for Unity 6, with interactive simulations.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400&family=Shantell+Sans:wght@400;700&family=IBM+Plex+Mono&display=swap">
 <link rel="stylesheet" href="../assets/style.css?v=05492694">
 </head>
 <body>
-<header class="bar"><div><a class="name" href="../index.html">Clouds and fog in URP, a notebook</a><a href="../index.html">all pages</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">code</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">wiki</a><div class="lang" aria-label="language"><b>English</b><a href="../pt/03-nuvens.html" hreflang="pt">Português</a></div></div></header>
+<header class="bar"><div><a class="name" href="../index.html">Clouds and fog in URP · technical document</a><a href="../index.html">all pages</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">code</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">wiki</a><div class="lang" aria-label="language"><b>English</b><a href="../pt/03-nuvens.html" hreflang="pt">Português</a></div></div></header>
 <div class="page">
 <div class="chapter"><aside><a class="" href="01-overview.html">1. Overview</a><a class="" href="02-noise.html">2. Noise</a><a class="on" href="03-clouds.html">3. Clouds</a><a class="" href="04-fog.html">4. Fog and sun rays</a><a class="" href="05-shadows.html">5. Shadows and transparents</a><a class="" href="06-problems.html">6. Problems and fixes</a></aside><article><h1>3. Clouds</h1><p class="lede">Each sky pixel crosses the cloud layer asking how much cloud there is and how much sunlight reaches it.</p><div class="markdown-heading"><h2 class="heading-element">A layer on a ball</h2><a id="user-content-a-layer-on-a-ball" class="anchor" aria-label="Permalink: A layer on a ball" href="#a-layer-on-a-ball"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
 <p>Clouds live between two altitudes. A flat layer would never meet the horizon, so it is treated as a shell on a huge ball (600 km
@@ -110,7 +110,7 @@ without tone mapping.</p>
 </tr>
 </tbody>
 </table>
-<nav class="pager"><a href="02-noise.html">← before: 2. Noise</a><a href="04-fog.html">next: 4. Fog and sun rays →</a></nav></article><section class="play"><h2 class="hand">Now you try</h2><div data-sketch="sky"></div></section></div>
+<nav class="pager"><a href="02-noise.html">← before: 2. Noise</a><a href="04-fog.html">next: 4. Fog and sun rays →</a></nav></article><section class="play"><h2 class="hand">Try it</h2><div data-sketch="sky"></div></section></div>
 <footer>Effects in the style of HDRP, written for URP. No HDRP code; not affiliated with Unity. MIT.</footer>
 </div>
 <script src="../assets/draw.js?v=cc25734d"></script><script src="../assets/sky.js?v=e1283b13"></script><script src="../assets/sketches.js?v=c4b947e5"></script>
