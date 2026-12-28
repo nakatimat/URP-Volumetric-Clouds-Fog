@@ -18,7 +18,7 @@ namespace Fog
         [Tooltip("How much fog there is in a metre of air.")]
         public ClampedFloatParameter density = new ClampedFloatParameter(0.03f, 0f, 1f);
         [Tooltip("The colour of the fog: how much of each colour of light it sends back.")]
-        public ColorParameter color = new ColorParameter(new Color(0.85f, 0.88f, 0.92f), false, false, true);
+        public ColorParameter color = new ColorParameter(new Color(0.85f, 0.88f, 0.92f), false, true, true);
         [Tooltip("Up to this altitude (metres) the fog is at full density.")]
         public FloatParameter baseHeight = new FloatParameter(0f);
         [Tooltip("How fast the fog thins above the base height. 0 is the same fog at every altitude.")]

@@ -1,0 +1,434 @@
+// Ground fog that reacts to what moves through it: a fine grid seen from above (ground fog does not need cells in height).
+// Each cell holds the wind (x, z, in m/s) and how much of the fog is left there, in a low and in a high layer: 1 untouched,
+// 0 swept away. The shape of the fog itself is drawn by InteractiveFogRender.shader and never goes through here. One step, after Stam's
+// "Stable Fluids": carry everything along the wind, let the disturbers push, then take out the part of the flow that would
+// squeeze the air (pressure), except where a body is passing: there the air is let out, or the fog would never part.
+#pragma kernel Reset
+#pragma kernel Advect
+#pragma kernel Divergence
+#pragma kernel Jacobi
+#pragma kernel Project
+#pragma kernel Shape
+#pragma kernel Scroll
+
+struct Disturber
+{
+    float3 from;        // where it was in the last step
+    float radius;
+    float3 to;          // where it is now
+    float push;         // m/s away from it
+    float3 velocity;    // how it moves
+    float burst;        // above zero: a ring spreading outwards, in m/s at its front
+};
+
+StructuredBuffer<Disturber> _Disturbers;
+int _DisturberCount;
+
+Texture2D<float4> _State;               // x, y: wind along x and z. z: what is left of the low layer. w: of the high one
+RWTexture2D<float4> _StateOut;
+// How far what is drawn over each cell has been carried by the bodies, in metres: the banks and the wisps are read that far
+// back, so the fog is seen to move and not only to grow and thin.
+Texture2D<float2> _Drag;
+RWTexture2D<float2> _DragOut;
+Texture2D<float> _Pressure;
+RWTexture2D<float> _PressureOut;
+Texture2D<float2> _Divergences;         // x: divergence, y: how much of it is let through (a body passing)
+RWTexture2D<float2> _DivergenceOut;
+SamplerState sampler_linear_clamp;
+SamplerState sampler_linear_repeat;
+Texture3D<float4> _FogNoise;
+RWTexture2D<float4> _Map;               // what the fog march reads: fog over each cell (r low, g high) and the ground under it (b)
+float4 _Banks;                          // threshold of the banks, their scale (1 / metres), drift of the room's air (x, z, m/s)
+
+// Over a terrain: the ground follows its heights, and a painted picture of it says where no fog may stand.
+Texture2D<float4> _TerrainHeights;
+Texture2D<float4> _Mask;                // white: fog allowed. Over the whole terrain
+float4 _TerrainMin;                     // its corner (xyz)
+float4 _TerrainSize;                    // its size (xyz), and the width of the height picture (w)
+float _HasTerrain;
+float _Floor;                           // height of the floor when there is no terrain
+float _EdgeFade;                        // metres over which the fog thins out at the sides of the box, 0 for a room
+int2 _Shift;                            // cells the box has moved since the last step
+// The area the fog is drawn over: the box itself in a room, much larger and ahead of the camera in the open.
+float2 _MapMin;
+float2 _MapSize;
+float2 _MapCells;
+
+float2 _Cells;
+float3 _BoxMin;
+float3 _BoxSize;
+float _Step;            // seconds
+float _Clock;
+float4 _Behaviour;      // refill per second, slowing per second, height of the fog layer (m), how much heaps up ahead of a body
+float4 _Flow;           // wind of the room (m/s), how far bodies drag the drawing, how fast disturbers clear the fog, swirl
+
+float Hash(float3 p)
+{
+    p = frac(p * 0.3183099 + 0.1);
+    p *= 17.0;
+    return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float Noise(float3 x)
+{
+    float3 i = floor(x), f = frac(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return lerp(lerp(lerp(Hash(i), Hash(i + float3(1, 0, 0)), f.x), lerp(Hash(i + float3(0, 1, 0)), Hash(i + float3(1, 1, 0)), f.x), f.y),
+        lerp(lerp(Hash(i + float3(0, 0, 1)), Hash(i + float3(1, 0, 1)), f.x), lerp(Hash(i + float3(0, 1, 1)), Hash(i + float3(1, 1, 1)), f.x), f.y), f.z);
+}
+
+float2 CellPlace(uint2 cell)
+{
+    return _BoxMin.xz + (cell + 0.5) / _Cells * _BoxSize.xz;
+}
+
+float2 TerrainUV(float2 place)
+{
+    return (place - _TerrainMin.xz) / _TerrainSize.xz;
+}
+
+float Ground(float2 place)
+{
+    if (_HasTerrain < 0.5)
+    {
+        return _Floor;
+    }
+    // The heights are kept at the corners of the picture's cells, and use half of the range of the texture.
+    float2 uv = TerrainUV(place) * (1.0 - 1.0 / _TerrainSize.w) + 0.5 / _TerrainSize.w;
+    return _TerrainMin.y + _TerrainHeights.SampleLevel(sampler_linear_clamp, uv, 0).r * _TerrainSize.y * (65535.0 / 32766.0);
+}
+
+float4 Load(int2 cell)
+{
+    return _State.Load(int3(clamp(cell, 0, (int2)_Cells - 1), 0));
+}
+
+// The air of the room on its own: slow whirls that never push the fog together (the curl of a drifting noise).
+float2 Wind(float2 place)
+{
+    float t = _Clock * 0.09;
+    float e = 0.35;
+    float dx = 0.0, dz = 0.0;
+    for (int octave = 0; octave < 2; octave++)
+    {
+        float scale = octave == 0 ? 0.38 : 0.95;
+        float3 offset = float3(octave * 17.0, octave * 5.0, t * (1.0 + octave));
+        dx += (Noise(float3((place + float2(e, 0)) * scale, 0) + offset) - Noise(float3((place - float2(e, 0)) * scale, 0) + offset)) / (1.0 + octave);
+        dz += (Noise(float3((place + float2(0, e)) * scale, 0) + offset) - Noise(float3((place - float2(0, e)) * scale, 0) + offset)) / (1.0 + octave);
+    }
+    return float2(dz, -dx) * (_Flow.x * 3.0);
+}
+
+// Catmull-Rom weights: sixteen cells instead of four, so the edges of the holes stay crisp instead of fading a bit every step.
+float4 Weights(float t)
+{
+    float t2 = t * t, t3 = t2 * t;
+    return 0.5 * float4(-t3 + 2.0 * t2 - t, 3.0 * t3 - 5.0 * t2 + 2.0, -3.0 * t3 + 4.0 * t2 + t, t3 - t2);
+}
+
+float2 SharpFog(float2 cell)
+{
+    int2 base = (int2)floor(cell);
+    float2 f = cell - base;
+    float4 wx = Weights(f.x), wy = Weights(f.y);
+    float2 sum = 0.0, low = 1e5, high = -1e5;
+    for (int y = 0; y < 4; y++)
+    {
+        for (int x = 0; x < 4; x++)
+        {
+            float2 value = Load(base + int2(x - 1, y - 1)).zw;
+            sum += value * wx[x] * wy[y];
+            if ((x == 1 || x == 2) && (y == 1 || y == 2))
+            {
+                low = min(low, value);
+                high = max(high, value);
+            }
+        }
+    }
+    // Never outside the four cells it lands between, or the sharpness would invent fog.
+    return clamp(sum, low, high);
+}
+
+float Curl(int2 c)
+{
+    float2 cell = _BoxSize.xz / _Cells;
+    return (Load(c + int2(1, 0)).y - Load(c - int2(1, 0)).y) / (2.0 * cell.x) - (Load(c + int2(0, 1)).x - Load(c - int2(0, 1)).x) / (2.0 * cell.y);
+}
+
+// How much a disturber counts as moving: the sway of a body standing still must not keep blowing the fog away.
+float Moving(Disturber d)
+{
+    return saturate((length(d.velocity.xz) - 0.25) / 0.75);
+}
+
+// How much a disturber reaches a cell of the floor: 0 to 1, and which way is away from it.
+float Reach(Disturber d, float2 place, out float2 away)
+{
+    float2 along = d.to.xz - d.from.xz;
+    float t = saturate(dot(place - d.from.xz, along) / max(dot(along, along), 1e-6));
+    float2 from = place - (d.from.xz + along * t);
+    float distance = length(from);
+    away = from / max(distance, 1e-4);
+    // Something well above the layer leaves it alone.
+    float above = max(d.to.y - d.radius - Ground(place) - _Behaviour.z, 0.0);
+    return saturate(1.0 - distance / d.radius) * saturate(1.0 - above / _Behaviour.z);
+}
+
+// The fog a body leaves behind it: thinner, never bare floor, or it reads as fog vanishing instead of being pushed.
+#define LEFT_BEHIND 0.65
+// The furthest the drawing is carried (metres) and how fast it settles back (per second). Fast or far looks like jelly.
+#define DRAG_LIMIT 0.6
+#define DRAG_RETURN 0.35
+// How many times its own size a body drags the drawing from.
+#define DRAG_REACH 2.0
+// The least size of the heap ahead of a body, in cells: a foot smaller than a cell would push nothing one can see.
+#define HEAP_CELLS 2.0
+
+// The fog gathered ahead of a moving body: 0 to 1, strongest a little in front of it, nothing behind.
+float Ahead(Disturber d, float2 place, out float2 away)
+{
+    float reach = max(d.radius, HEAP_CELLS * _BoxSize.x / _Cells.x);
+    float2 from = place - d.to.xz;
+    float distance = length(from);
+    away = from / max(distance, 1e-4);
+    float2 heading = d.velocity.xz / max(length(d.velocity.xz), 1e-4);
+    float band = saturate(1.0 - abs(distance - reach * 1.4) / (reach * 1.2));
+    float above = max(d.to.y - d.radius - Ground(place) - _Behaviour.z, 0.0);
+    return band * saturate(dot(away, heading)) * Moving(d) * saturate(1.0 - above / _Behaviour.z);
+}
+
+[numthreads(8, 8, 1)]
+void Reset(uint3 id : SV_DispatchThreadID)
+{
+    _StateOut[id.xy] = float4(0, 0, 1, 1);
+    _DragOut[id.xy] = 0.0;
+}
+
+[numthreads(8, 8, 1)]
+void Advect(uint3 id : SV_DispatchThreadID)
+{
+    int2 c = id.xy;
+    float2 place = CellPlace(id.xy);
+    float2 perCell = _Cells / _BoxSize.xz;
+    float2 here = Load(c).xy;
+    float2 from = (place - here * _Step - _BoxMin.xz) / _BoxSize.xz;
+    float2 carried = _State.SampleLevel(sampler_linear_clamp, from, 0).xy;
+    // Disturbed air settles back into the room's own wind, not into stillness.
+    float2 wind = Wind(place);
+    float2 velocity = wind + (carried - wind) * exp(-_Behaviour.y * _Step);
+
+    // Carrying the field along blurs its small whirls away; this gives them back (vorticity confinement).
+    float curl = Curl(c);
+    float2 stronger = float2(abs(Curl(c + int2(1, 0))) - abs(Curl(c - int2(1, 0))), abs(Curl(c + int2(0, 1))) - abs(Curl(c - int2(0, 1))));
+    float size = length(stronger);
+    if (size > 1e-5)
+    {
+        stronger /= size;
+        velocity += float2(stronger.y, -stronger.x) * curl * (_Flow.w * _BoxSize.x / _Cells.x * _Step);
+    }
+
+    // The high layer runs a little ahead of the low one, which lets the fog lean.
+    float2 cell = (place - _BoxMin.xz) * perCell - 0.5;
+    float2 low = SharpFog(cell - here * perCell * _Step);
+    float2 high = SharpFog(cell - here * perCell * _Step * 1.35);
+    float2 fog = lerp(float2(low.x, high.y), 1.0, 1.0 - exp(-_Behaviour.x * _Step));
+
+    // A crest dies down quickly.
+    fog -= max(fog - 1.0, 0.0) * saturate(5.0 * _Step);
+
+    for (int i = 0; i < _DisturberCount; i++)
+    {
+        Disturber d = _Disturbers[i];
+        float2 away;
+        if (d.burst <= 0.0)
+        {
+            float heap = Ahead(d, place, away);
+            velocity = lerp(velocity, d.velocity.xz * 0.6 + away * d.push * 0.4, heap);
+            fog = lerp(fog, max(fog, 1.0 + _Behaviour.w), saturate(heap * 14.0 * _Step));
+        }
+        float inside = Reach(d, place, away);
+        if (inside <= 0.0)
+        {
+            continue;
+        }
+        if (d.burst > 0.0)
+        {
+            // The front is a band at 0.8 of the radius: it shoves the air out and carries a crest of fog (above 1) with it; what it
+            // passed keeps thinning. Bit by bit, over the life of the ring, so the hole opens instead of popping.
+            float ring = saturate(1.0 - abs(inside - 0.22) / 0.22);
+            velocity = lerp(velocity, away * d.burst, ring);
+            fog *= 1.0 - saturate(step(0.4, inside) * 5.0 * _Step);
+            fog = lerp(fog, 1.0 + saturate(d.burst), saturate(ring * 25.0 * _Step));
+        }
+        else
+        {
+            float hold = smoothstep(0.0, 0.5, inside);
+            float moving = Moving(d);
+            // Mostly aside: dragged along too much, the fog would follow and fill the path it just opened.
+            velocity = lerp(velocity, d.velocity.xz * 0.35 + away * d.push, hold * moving);
+            // It thins what it passes through, down to a film: the rest went ahead and aside.
+            fog = lerp(fog, min(fog, LEFT_BEHIND), saturate(hold * _Flow.z * _Step * moving));
+        }
+    }
+
+    velocity *= min(1.0, 2.0 / max(length(velocity), 1e-4));
+
+    // Only close to what moved: the flow reaches much further, and a whole room sliding along reads as the floor moving.
+    float near = 0.0;
+    for (int k = 0; k < _DisturberCount; k++)
+    {
+        Disturber d = _Disturbers[k];
+        float reach = max(d.radius, HEAP_CELLS * _BoxSize.x / _Cells.x) * DRAG_REACH;
+        float closeness = saturate(1.0 - length(place - d.to.xz) / reach);
+        near = max(near, closeness * (d.burst > 0.0 ? 1.0 : Moving(d)));
+    }
+    float2 drag = _Drag.SampleLevel(sampler_linear_clamp, from, 0) * exp(-DRAG_RETURN * _Step);
+    drag += (here - wind) * (_Flow.y * saturate(near * 2.0) * _Step);
+    _DragOut[id.xy] = drag * min(1.0, DRAG_LIMIT / max(length(drag), 1e-4));
+
+    if (c.x == 0 || c.x == (int)_Cells.x - 1) velocity.x = 0.0;
+    if (c.y == 0 || c.y == (int)_Cells.y - 1) velocity.y = 0.0;
+    _StateOut[id.xy] = float4(velocity, max(fog, 0.0));
+}
+
+[numthreads(8, 8, 1)]
+void Divergence(uint3 id : SV_DispatchThreadID)
+{
+    int2 c = id.xy;
+    float2 cell = _BoxSize.xz / _Cells;
+    float divergence = (Load(c + int2(1, 0)).x - Load(c - int2(1, 0)).x) / (2.0 * cell.x)
+        + (Load(c + int2(0, 1)).y - Load(c - int2(0, 1)).y) / (2.0 * cell.y);
+    // Where a body is passing, pretend clean air can come from above and let the push go out.
+    float let = 0.0;
+    float2 place = CellPlace(id.xy);
+    for (int i = 0; i < _DisturberCount; i++)
+    {
+        float2 away;
+        float inside = Reach(_Disturbers[i], place, away);
+        float moving = max(Moving(_Disturbers[i]), _Disturbers[i].burst > 0.0 ? 1.0 : 0.0);
+        let = max(let, saturate(inside * 2.0) * moving);
+    }
+    _DivergenceOut[id.xy] = float2(divergence * (1.0 - 0.85 * let), let);
+}
+
+float Pressure(int2 cell)
+{
+    return _Pressure.Load(int3(clamp(cell, 0, (int2)_Cells - 1), 0));
+}
+
+[numthreads(8, 8, 1)]
+void Jacobi(uint3 id : SV_DispatchThreadID)
+{
+    int2 c = id.xy;
+    float2 cell = _BoxSize.xz / _Cells;
+    float sum = Pressure(c + int2(1, 0)) + Pressure(c - int2(1, 0)) + Pressure(c + int2(0, 1)) + Pressure(c - int2(0, 1));
+    _PressureOut[id.xy] = (sum - _Divergences.Load(int3(c, 0)).x * cell.x * cell.y) * 0.25;
+}
+
+[numthreads(8, 8, 1)]
+void Project(uint3 id : SV_DispatchThreadID)
+{
+    int2 c = id.xy;
+    float2 cell = _BoxSize.xz / _Cells;
+    float4 state = Load(c);
+    float2 slope = float2(Pressure(c + int2(1, 0)) - Pressure(c - int2(1, 0)), Pressure(c + int2(0, 1)) - Pressure(c - int2(0, 1))) / (2.0 * cell);
+    float keep = 1.0 - _Divergences.Load(int3(c, 0)).y * 0.6;
+    _StateOut[id.xy] = float4(state.xy - slope * keep, state.zw);
+}
+
+float BankNoise(float3 p)
+{
+    return _FogNoise.SampleLevel(sampler_linear_repeat, p, 0).r;
+}
+
+// Where there is fog and where the floor shows. The noise only slides, each size at its own pace, so banks drift, merge and
+// split; it is never bent by the simulation, which would make it wobble like jelly.
+float Banks(float2 place)
+{
+    float2 wind = _Banks.zw * _Clock;
+    float2 q = place - wind;
+    // A fixed bend and a turned second size, both riding with the banks, so the noise does not repeat in rows.
+    q += (float2(BankNoise(float3(q.x * 0.11, 0.71, q.y * 0.11)), BankNoise(float3(q.y * 0.09, 0.13, q.x * 0.09))) - 0.5) * 4.0;
+    // In the open the banks are drawn out along the wind, in long veils.
+    float2 a = q * _Banks.y;
+    if (_HasTerrain > 0.5)
+    {
+        float2 along = float2(0.86, 0.51);
+        a = float2(dot(q, along) * 0.55, dot(q, float2(-along.y, along.x))) * _Banks.y;
+    }
+    float2 turned = place - wind * float2(1.9, -0.4);
+    float2 b = float2(turned.x * 0.8 - turned.y * 0.6, turned.x * 0.6 + turned.y * 0.8) * _Banks.y * 2.3;
+    float value = BankNoise(float3(a.x, _Clock * 0.008, a.y)) * 0.65 + BankNoise(float3(b.x, 0.37 + _Clock * 0.015, b.y)) * 0.35;
+    // Over a wide view some stretches are foggier than others, so the banks do not look like a tiled pattern.
+    float region = _HasTerrain > 0.5 ? (BankNoise(float3(q.x * 0.011, 0.53, q.y * 0.011)) - 0.5) * 0.26 : 0.0;
+    return smoothstep(_Banks.x - 0.045, _Banks.x + 0.085, value + region);
+}
+
+// Fog is heavier than air: it slides off steep ground and gathers in the hollows.
+float Settle(float2 place)
+{
+    float here = Ground(place);
+    float2 slope = float2(Ground(place + float2(1.0, 0.0)) - Ground(place - float2(1.0, 0.0)),
+        Ground(place + float2(0.0, 1.0)) - Ground(place - float2(0.0, 1.0))) / 2.0;
+    float around = (Ground(place + float2(4.0, 0.0)) + Ground(place - float2(4.0, 0.0))
+        + Ground(place + float2(0.0, 4.0)) + Ground(place - float2(0.0, 4.0))) / 4.0;
+    float stays = 1.0 - smoothstep(0.5, 1.2, length(slope));
+    float pool = clamp(1.0 + (around - here) * 0.6, 0.8, 1.35);
+    return stays * pool;
+}
+
+// The banks minus what the bodies swept away, once per cell and frame: the march would otherwise work it out at every step of
+// every pixel. Only near the player is anything swept; further out the banks are whole.
+[numthreads(8, 8, 1)]
+void Shape(uint3 id : SV_DispatchThreadID)
+{
+    float2 place = _MapMin + (id.xy + 0.5) / _MapCells * _MapSize;
+    float2 left = 1.0;
+    float2 drag = 0.0;
+    float2 uv = (place - _BoxMin.xz) / _BoxSize.xz;
+    if (all(uv > 0.0) && all(uv < 1.0))
+    {
+        left = _State.SampleLevel(sampler_linear_clamp, uv, 0).zw;
+        drag = _Drag.SampleLevel(sampler_linear_clamp, uv, 0);
+        if (_EdgeFade > 0.0)
+        {
+            float2 inside = min(uv, 1.0 - uv) * _BoxSize.xz;
+            left = lerp(1.0, left, saturate(min(inside.x, inside.y) / _EdgeFade));
+        }
+    }
+    // Above 1 is the fog heaped ahead of a body or a jump. It only thickens fog that is there: clear floor stays clear.
+    float2 amount = smoothstep(0.1, 0.9, left) * (1.0 + saturate(left - 1.0) * 1.5);
+
+    float allowed = 1.0;
+    if (_HasTerrain > 0.5)
+    {
+        // A soft shore instead of a cut.
+        float2 step1 = float2(1.0, 0.0) / _TerrainSize.xz;
+        float2 uvMask = TerrainUV(place);
+        allowed = (_Mask.SampleLevel(sampler_linear_clamp, uvMask, 0).r * 2.0
+            + _Mask.SampleLevel(sampler_linear_clamp, uvMask + float2(step1.x, 0.0), 0).r
+            + _Mask.SampleLevel(sampler_linear_clamp, uvMask - float2(step1.x, 0.0), 0).r
+            + _Mask.SampleLevel(sampler_linear_clamp, uvMask + float2(0.0, step1.y), 0).r
+            + _Mask.SampleLevel(sampler_linear_clamp, uvMask - float2(0.0, step1.y), 0).r) / 6.0;
+        // Over the line the fog still reaches a little way, so it covers the edge of the bank.
+        allowed = saturate(allowed * 1.6);
+        allowed *= Settle(place);
+    }
+    if (_EdgeFade > 0.0)
+    {
+        // Far away the fog thins out before the area ends.
+        float2 inside = min(place - _MapMin, _MapMin + _MapSize - place);
+        allowed *= saturate(min(inside.x, inside.y) / (_MapSize.x * 0.15));
+    }
+    _Map[id.xy] = float4(saturate(Banks(place - drag) * allowed) * amount, Ground(place), 0.0);
+}
+
+// The box moved by whole cells: what was swept away stays where it was on the ground. New ground comes in untouched.
+[numthreads(8, 8, 1)]
+void Scroll(uint3 id : SV_DispatchThreadID)
+{
+    int2 from = (int2)id.xy + _Shift;
+    bool isOld = all(from >= 0) && all(from < (int2)_Cells);
+    _StateOut[id.xy] = isOld ? _State.Load(int3(from, 0)) : float4(0, 0, 1, 1);
+    _DragOut[id.xy] = isOld ? _Drag.Load(int3(from, 0)) : float2(0, 0);
+}

@@ -16,6 +16,7 @@ MonoBehaviour:
   fogShader: {fileID: 4800000, guid: 982b238888cc89d419f3f2233d071793, type: 3}
   noise: {fileID: 11700000, guid: 23b45e33f40cb4e4e9af4fb0a16d1641, type: 2}
   integrate: {fileID: 7200000, guid: b20b52f2a175f92418f654d895bcd8c8, type: 3}
+  _interactiveShader: {fileID: 4800000, guid: 567418f8c0e811645a958a437d657355, type: 3}
 --- !u!114 &-1190751567106202913
 MonoBehaviour:
   m_ObjectHideFlags: 0

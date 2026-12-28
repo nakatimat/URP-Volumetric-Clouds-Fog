@@ -8,6 +8,29 @@ using UnityEngine.Rendering.Universal;
 
 namespace Fog
 {
+    // The screen space rays of the sun. A pass of their own, drawn after the transparent things: added before them, glass and
+    // spray covered the rays instead of being lit by them.
+    internal sealed class GodRaysPass : ScriptableRenderPass
+    {
+        private readonly VolumetricFogPass _fog;
+
+        public GodRaysPass(VolumetricFogPass fog)
+        {
+            _fog = fog;
+            profilingSampler = new ProfilingSampler("God Rays");
+        }
+
+        public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData)
+        {
+            VolumetricFogVolume volume = VolumeManager.instance.stack.GetComponent<VolumetricFogVolume>();
+            if (volume == null || volume.godRaysIntensity.value <= 0f || !frameData.Get<UniversalResourceData>().cameraDepthTexture.IsValid())
+            {
+                return;
+            }
+            _fog.RecordGodRays(renderGraph, frameData, volume);
+        }
+    }
+
     // The fog grid (see the shader): scatter and light each cell, add the cells up front to back, then read the result at every
     // screen pixel. The lit cells of the last frame are kept per camera and mixed in, which removes the grain.
     internal sealed class VolumetricFogPass : ScriptableRenderPass
@@ -45,6 +68,7 @@ namespace Fog
             public TextureHandle integrated;
             public Vector4 grid, depthRange, frustum;
             public float maxBrightness;
+            public float opacity;
             public int width, height;
         }
         private readonly Dictionary<Camera, FrameHistory> _histories = new Dictionary<Camera, FrameHistory>();
@@ -81,11 +105,6 @@ namespace Fog
             RecordFog(renderGraph, frameData, grid, history, volume);
             Matrix4x4 viewProjection = GL.GetGPUProjectionMatrix(cameraData.GetProjectionMatrix(), true) * cameraData.GetViewMatrix();
             history.Commit(viewProjection, Vector3.zero);
-
-            if (volume.godRaysIntensity.value > 0f)
-            {
-                RecordGodRays(renderGraph, frameData, volume);
-            }
         }
 
         // The size of the grid of cells for a camera, and how deep it goes.
@@ -145,7 +164,8 @@ namespace Fog
             FullscreenPass.Add(renderGraph, "Fog Scatter", _material, ScatterPass, scatter, AccessFlags.WriteAll, depth, alsoRead: previous);
             Matrix4x4 projection = frameData.Get<UniversalCameraData>().GetProjectionMatrix();
             RecordIntegrate(renderGraph, scatter, integrated, grid.tileWidth, grid.tileHeight, new Vector4(grid.near, grid.far, 0f, 0f),
-                new Vector4(1f / projection.m00, 1f / projection.m11, 0f, 0f), volume.maxBrightness.value);
+                new Vector4(1f / projection.m00, 1f / projection.m11, 0f, 0f), volume.maxBrightness.value,
+                volume.color.value.a);
             FullscreenPass.Add(renderGraph, "Fog Composite", _material, CompositePass, resourceData.activeColorTexture, AccessFlags.ReadWrite,
                 depth, integrated, FogTextureId);
         }
@@ -160,7 +180,7 @@ namespace Fog
         }
 
         private void RecordIntegrate(RenderGraph renderGraph, TextureHandle scatter, TextureHandle integrated, int tileWidth, int tileHeight,
-            Vector4 depthRange, Vector4 frustum, float maxBrightness)
+            Vector4 depthRange, Vector4 frustum, float maxBrightness, float opacity)
         {
             using (IComputeRenderGraphBuilder builder = renderGraph.AddComputePass("Fog Integrate", out IntegrateData data, profilingSampler))
             {
@@ -171,6 +191,7 @@ namespace Fog
                 data.depthRange = depthRange;
                 data.frustum = frustum;
                 data.maxBrightness = maxBrightness;
+                data.opacity = opacity;
                 data.width = (tileWidth + 7) / 8;
                 data.height = (tileHeight + 7) / 8;
                 builder.UseTexture(scatter);
@@ -186,14 +207,14 @@ namespace Fog
                     context.cmd.SetComputeTextureParam(passData.compute, 0, "_FogScatter", passData.scatter);
                     context.cmd.SetComputeTextureParam(passData.compute, 0, "_FogIntegrated", passData.integrated);
                     context.cmd.DispatchCompute(passData.compute, 0, passData.width, passData.height, 1);
-                    context.cmd.SetGlobalVector(TransparentGridId, new Vector4(passData.grid.x, passData.grid.y, passData.maxBrightness, 0f));
+                    context.cmd.SetGlobalVector(TransparentGridId, new Vector4(passData.grid.x, passData.grid.y, passData.maxBrightness, passData.opacity));
                     context.cmd.SetGlobalVector(TransparentRangeId, passData.depthRange);
                     context.cmd.SetGlobalFloat(TransparentOnId, 1f);
                 });
             }
         }
 
-        private void RecordGodRays(RenderGraph renderGraph, ContextContainer frameData, VolumetricFogVolume volume)
+        internal void RecordGodRays(RenderGraph renderGraph, ContextContainer frameData, VolumetricFogVolume volume)
         {
             UniversalResourceData resourceData = frameData.Get<UniversalResourceData>();
             TextureHandle clouds = frameData.Contains<CloudsFrameData>() ? frameData.Get<CloudsFrameData>().texture : TextureHandle.nullHandle;
@@ -236,11 +257,17 @@ namespace Fog
             _lastTime = Time.time;
             _windOffset += new Vector3(Mathf.Sin(angle), 0f, Mathf.Cos(angle)) * (volume.windSpeed.value * elapsed);
 
+            // The reacting fog on the floor (InteractiveFogRender.shader) is lit and tinted by the same volume.
+            Shader.SetGlobalVector("_VolumetricFogLight", new Vector4(volume.sunIntensity.value, volume.ambientIntensity.value,
+                volume.localLightsIntensity.value, volume.anisotropy.value));
+            Shader.SetGlobalColor("_VolumetricFogTint", volume.color.value);
             _material.SetColor("_FogAlbedo", volume.color.value);
             _material.SetVector("_FogShape", new Vector4(volume.density.value, volume.baseHeight.value, volume.heightFalloff.value, volume.maxDistance.value));
             _material.SetVector("_FogLight", new Vector4(volume.sunIntensity.value, volume.ambientIntensity.value, volume.localLightsIntensity.value, volume.anisotropy.value));
             _material.SetVector("_FogNoiseSettings", new Vector4(volume.noiseAmount.value, 1f / volume.noiseSize.value, 0f, volume.maxBrightness.value));
             _material.SetFloat("_FogMaxBrightness", volume.maxBrightness.value);
+            // The alpha of the colour is how much of the finished fog is laid over the picture.
+            _material.SetFloat("_FogOpacity", volume.color.value.a);
             _material.SetVector("_FogWind", _windOffset);
         }
     }

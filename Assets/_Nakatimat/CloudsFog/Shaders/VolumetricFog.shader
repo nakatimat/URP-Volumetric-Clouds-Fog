@@ -98,12 +98,17 @@ Shader "Hidden/nakatimat/Fog/Volumetric Fog"
             float4 _FogWind;           // metres travelled
             TEXTURE3D(_FogNoise);
             SAMPLER(sampler_linear_repeat);
+            SAMPLER(sampler_linear_clamp);
 
             TEXTURE2D(_FogHistory);
-            SAMPLER(sampler_linear_clamp);
             float4x4 _FogPreviousViewProjection;
             float _FogHistoryWeight;
             float _FogFrame;
+
+            // Metres of view depth the light sample keeps in front of a surface, clear of the surface's own shadow.
+            #define SURFACE_GAP 0.05
+            // How many slices behind a surface still sample in front of it.
+            #define BEHIND_SLICES 3.0
 
             // Henyey-Greenstein scaled by 4 PI, so light scattered evenly (g = 0) is 1. SoftLimit keeps the glow around the sun in range.
             float Phase(float cosine, float g)
@@ -188,6 +193,16 @@ Shader "Hidden/nakatimat/Fog/Volumetric Fog"
                 float depth = SliceDepth((slice + jitter) / FOG_SLICES);
                 // And a different place across the cell, so shadow edges do not come out as steps of one cell.
                 float2 offset = _FogHistoryWeight > 0.0 ? frac(_FogFrame * float2(0.754878, 0.569840)) - 0.5 : 0.0;
+                // A cell at a surface must not take its light from the other side of it: the light of a lit outside would
+                // leak through a wall, once per slice, as stripes. Its sample stays in front of the surface. This also holds
+                // for the cells just behind, which the picture mixes in with their neighbours on a wall seen at an angle.
+                float nearDepth = SliceDepth((float)slice / FOG_SLICES);
+                float thickness = SliceDepth((slice + 1.0) / FOG_SLICES) - nearDepth;
+                float surface = LinearEyeDepth(SampleSceneDepth(uv + offset / _FogGrid.xy), _ZBufferParams) - SURFACE_GAP;
+                if (surface < nearDepth + thickness && surface > nearDepth - BEHIND_SLICES * thickness)
+                {
+                    depth = lerp(min(nearDepth, surface - 0.5 * thickness), surface, jitter);
+                }
                 float3 sampleFar = ComputeWorldSpacePosition(uv + offset / _FogGrid.xy, UNITY_RAW_FAR_CLIP_VALUE, UNITY_MATRIX_I_VP);
                 float3 sampleDirection = normalize(sampleFar - _WorldSpaceCameraPos);
                 float3 positionWS = _WorldSpaceCameraPos + sampleDirection * (depth * stretch);
@@ -270,6 +285,7 @@ Shader "Hidden/nakatimat/Fog/Volumetric Fog"
             TEXTURE2D(_FogTexture);
             SAMPLER(sampler_linear_clamp);
             float _FogMaxBrightness;
+            float _FogOpacity;
 
             // The integrated grid holds, for each slice, the fog up to its far side.
             float4 SampleSlice(float2 uv, int slice)
@@ -291,7 +307,7 @@ Shader "Hidden/nakatimat/Fog/Volumetric Fog"
                 float z = DepthToSlice(min(depth, _FogDepthRange.y)) * FOG_SLICES - 1.0;
                 int low = (int)floor(z);
                 float4 fog = lerp(SampleSlice(input.uv, low), SampleSlice(input.uv, min(low + 1, FOG_SLICES - 1)), z - low);
-                return float4(SoftLimit(fog.rgb, fog.a, _FogMaxBrightness), fog.a);
+                return float4(SoftLimit(fog.rgb, fog.a, _FogMaxBrightness) * _FogOpacity, lerp(1.0, fog.a, _FogOpacity));
             }
             ENDHLSL
         }

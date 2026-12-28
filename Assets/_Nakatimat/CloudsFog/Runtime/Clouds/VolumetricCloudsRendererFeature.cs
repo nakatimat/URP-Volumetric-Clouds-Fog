@@ -69,7 +69,7 @@ namespace Clouds
         public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
         {
             CameraData cameraData = renderingData.cameraData;
-            // Tells other shaders whether this camera has a clouds picture.
+            // Tells other shaders (a reflection, for example) whether this camera has a clouds picture.
             Shader.SetGlobalFloat("_CloudsReflectionOn", 0f);
             if (!CanDrawOn(cameraData) || _cloudsMaterial == null || CloudsQuality.Level == CloudsQualityLevel.Off)
             {
