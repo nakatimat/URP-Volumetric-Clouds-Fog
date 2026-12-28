@@ -4,25 +4,37 @@ import html, json, re, subprocess, sys
 WIKI = sys.argv[1]
 REPO = "https://github.com/nakatimat/URP-Volumetric-Clouds-Fog"
 CHAPTERS = {
-    "en": [("1.-Overview", "01-overview", None), ("2.-Noise", "02-noise", "coverage"), ("3.-Clouds", "03-clouds", "beer"),
-           ("4.-Fog-and-sun-rays", "04-fog", "slices"), ("5.-Shadows-and-transparents", "05-shadows", None),
-           ("6.-Problems-and-fixes", "06-problems", None)],
-    "pt": [("1.-Visão-geral", "01-visao-geral", None), ("2.-Ruídos", "02-ruidos", "coverage"), ("3.-Nuvens", "03-nuvens", "beer"),
-           ("4.-Névoa-e-raios-de-sol", "04-nevoa", "slices"), ("5.-Sombras-e-transparentes", "05-sombras", None),
-           ("6.-Problemas-e-correções", "06-problemas", None)],
+    "en": [("1.-Overview", "01-overview", ["march"]), ("2.-Noise", "02-noise", ["worley", "coverage"]), ("3.-Clouds", "03-clouds", ["sky"]),
+           ("4.-Fog-and-sun-rays", "04-fog", ["beer", "slices"]), ("5.-Shadows-and-transparents", "05-shadows", ["island", "glass"]),
+           ("6.-Problems-and-fixes", "06-problems", [])],
+    "pt": [("1.-Visão-geral", "01-visao-geral", ["march"]), ("2.-Ruídos", "02-ruidos", ["worley", "coverage"]), ("3.-Nuvens", "03-nuvens", ["sky"]),
+           ("4.-Névoa-e-raios-de-sol", "04-nevoa", ["beer", "slices"]), ("5.-Sombras-e-transparentes", "05-sombras", ["island", "glass"]),
+           ("6.-Problemas-e-correções", "06-problemas", [])],
 }
 TEXT = {
-    "en": dict(lang="en", other="pt", other_name="Português", book="The book", code="Code", join="Contribute", try_="Try it",
-               lead="Volumetric clouds and fog for Unity 6 + URP, written from scratch. See how they work inside, play with the ideas and take the code.",
-               read="Read the book", get="Get the code", chapters="Chapters", lab="Play with the ideas",
-               note="HDRP-style effects written for URP. No HDRP code; not affiliated with Unity.", contents="Contents",
-               join_text="Fork it, study it, break it and make it better. Issues and pull requests are welcome, beginners included."),
-    "pt": dict(lang="pt-BR", other="en", other_name="English", book="O livro", code="Código", join="Contribuir", try_="Experimente",
-               lead="Nuvens e névoa volumétricas para Unity 6 + URP, escritas do zero. Veja como funcionam por dentro, brinque com as ideias e leve o código.",
-               read="Ler o livro", get="Pegar o código", chapters="Capítulos", lab="Brinque com as ideias",
-               note="Efeitos no estilo do HDRP escritos para URP. Sem código do HDRP; sem vínculo com a Unity.", contents="Sumário",
-               join_text="Faça um fork, estude, quebre e melhore. Issues e pull requests são bem-vindos, inclusive de iniciantes."),
+    "en": dict(lang="en", other="pt", shout="Bring Unity HDRP into <mark>your URP project!</mark>", other_name="em português", code="code", try_="Now you try",
+        title="Clouds and fog in URP, a notebook",
+        sub="Notes on how we made volumetric clouds and fog for Unity 6, with sketches you can poke.",
+        hello="Everything here runs in your browser. Play first, read after: the sky below is the whole idea in one picture.",
+        margin="drag on the sky!",
+        chapters="The notebook", more="More things to poke", photo="The real thing, in Unity",
+        join="Write in the margins too",
+        join_text="Fork it, break it, make it better. Fixing a typo counts. So does telling us a sketch here is confusing.",
+        issue="open an issue", guide="how to contribute", note="Effects in the style of HDRP, written for URP. No HDRP code; not affiliated with Unity.",
+        back="all pages", prev="before", next="next"),
+    "pt": dict(lang="pt-BR", other="en", shout="Traga o HDRP da Unity <mark>para o seu projeto URP!</mark>", other_name="in English", code="código", try_="Agora é com você",
+        title="Nuvens e névoa na URP, um caderno",
+        sub="Anotações de como fizemos nuvens e névoa volumétricas para a Unity 6, com rabiscos que dá para cutucar.",
+        hello="Tudo aqui roda no seu navegador. Brinque primeiro, leia depois: o céu aí embaixo é a ideia inteira numa imagem só.",
+        margin="arraste no céu!",
+        chapters="O caderno", more="Mais coisas para cutucar", photo="O de verdade, na Unity",
+        join="Escreva na margem também",
+        join_text="Faça um fork, quebre, melhore. Consertar um erro de digitação conta. Avisar que um desenho daqui está confuso também.",
+        issue="abra uma issue", guide="como contribuir", note="Efeitos no estilo do HDRP, escritos para URP. Sem código do HDRP; sem vínculo com a Unity.",
+        back="todas as páginas", prev="antes", next="depois"),
 }
+FONTS = ("https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400"
+         "&family=Shantell+Sans:wght@400;700&family=IBM+Plex+Mono&display=swap")
 
 
 def render(markdown):
@@ -31,22 +43,25 @@ def render(markdown):
     return out.stdout.decode("utf-8")
 
 
-def page(lang, title, body, root, other_link, scripts=""):
+def page(lang, title, body, root, other_link, extra=""):
     t = TEXT[lang]
+    home = f"{root}index.html" if lang == "en" else f"{root}pt/index.html"
     return f"""<!doctype html>
 <html lang="{t['lang']}">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{html.escape(title)}</title>
-<meta name="description" content="{html.escape(t['lead'])}">
+<meta name="description" content="{html.escape(t['sub'])}">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="{FONTS}">
 <link rel="stylesheet" href="{root}assets/style.css">
 </head>
 <body>
-<header class="top"><b><a href="{root}{'index.html' if lang == 'en' else 'pt/index.html'}">☁ URP Clouds &amp; Fog</a></b>
-<a href="{REPO}">{t['code']}</a><a href="{REPO}/wiki">Wiki</a><a href="{other_link}">{t['other_name']}</a></header>
+<div class="page">
+<nav class="top"><a class="name" href="{home}">{t['title']}</a><a href="{home}">{t['back']}</a><a href="{REPO}">{t['code']}</a><a href="{REPO}/wiki">wiki</a><a href="{other_link}">{t['other_name']}</a></nav>
 {body}
-<footer>{t['note']}<br><a href="{REPO}">GitHub</a> · MIT</footer>
-<script src="{root}assets/demos.js"></script>{scripts}
+<footer>{t['note']} MIT.</footer>
+</div>
+<script src="{root}assets/draw.js"></script><script src="{root}assets/sky.js"></script><script src="{root}assets/sketches.js"></script>{extra}
 </body>
 </html>
 """
@@ -71,36 +86,35 @@ for lang, chapters in CHAPTERS.items():
         pages.append((slug, f"{number}. {name}", summary, demo, source))
 
     for i, (slug, title, summary, demo, source) in enumerate(pages):
-        content = render(source)
+        content = render(re.sub(r"^> \*\*[^*]+\*\* .+$", "", source, count=1, flags=re.M))
         content = re.sub(r'<pre lang="mermaid"[^>]*><code>(.*?)</code></pre>', r'<div class="mermaid">\1</div>', content, flags=re.S)
         content = re.sub(r'<div class="highlight highlight-source-mermaid"[^>]*><pre[^>]*>(.*?)</pre></div>',
                          lambda m: '<div class="mermaid">' + re.sub(r"</?span[^>]*>", "", m.group(1)) + "</div>", content, flags=re.S)
         if demo:
-            content += f'<h2>{t["try_"]}</h2><div class="demo" data-demo="{demo}"></div>'
-        nav = "".join(f'<a class="{"on" if s == slug else ""}" href="{s}.html">{html.escape(n)}</a>' for s, n, *_ in pages)
-        before = f'<a href="{pages[i-1][0]}.html">← {html.escape(pages[i-1][1])}</a>' if i else "<span></span>"
-        after = f'<a href="{pages[i+1][0]}.html">{html.escape(pages[i+1][1])} →</a>' if i + 1 < len(pages) else "<span></span>"
-        body = (f'<div class="book"><aside><a href="index.html">{t["contents"]}</a>{nav}</aside>'
-                f'<article><h1>{html.escape(title)}</h1>{content}<nav class="pager">{before}{after}</nav></article></div>')
+            content += f'<h2 class="hand">{t["try_"]}</h2>' + "".join(f'<div data-sketch="{d}"></div>' for d in demo)
+        before = f'<a href="{pages[i-1][0]}.html">← {t["prev"]}: {html.escape(pages[i-1][1])}</a>' if i else "<span></span>"
+        after = f'<a href="{pages[i+1][0]}.html">{t["next"]}: {html.escape(pages[i+1][1])} →</a>' if i + 1 < len(pages) else "<span></span>"
+        body = (f'<article class="col"><h1>{html.escape(title)}</h1><p class="lede">{html.escape(summary)}</p>{content}'
+                f'<nav class="pager">{before}{after}</nav></article>')
         scripts = """
 <script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
 <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
-<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"dark"});</script>"""
+<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"neutral", look:"handDrawn", fontFamily:"Shantell Sans"});</script>"""
         other = f"../{t['other']}/{CHAPTERS[t['other']][i][1]}.html"
-        write(f"{lang}/{slug}.html", page(lang, f"{title} · URP Clouds & Fog", body, "../", other, scripts))
+        write(f"{lang}/{slug}.html", page(lang, f"{title} · {t['title']}", body, "../", other, scripts))
 
     def cover(root, folder):
-        cards = "".join(f'<a class="card" href="{folder}{s}.html"><h3>{html.escape(n)}</h3><span>{html.escape(x)}</span></a>'
-                        for s, n, x, *_ in pages)
-        return (f'<section class="hero"><div><h1>BRING UNITY HDRP INTO<br>YOUR URP PROJECT!</h1><p>{t["lead"]}</p>'
-                f'<a class="button" href="{folder}{pages[0][0]}.html">{t["read"]}</a><a class="button alt" href="{REPO}">{t["get"]}</a></div></section>'
-                f'<main class="wide"><h2>{t["chapters"]}</h2><div class="cards">{cards}</div>'
-                f'<h2>{t["lab"]}</h2><div class="demo" data-demo="coverage"></div><div class="demo" data-demo="beer"></div>'
-                f'<div class="demo" data-demo="slices"></div><p><img src="{root}assets/interior.png" alt=""></p>'
-                f'<h2>{t["join"]}</h2><p>{t["join_text"]}</p><p><a class="button" href="{REPO}/fork">Fork</a>'
-                f'<a class="button alt" href="{REPO}/blob/main/CONTRIBUTING.md">{t["join"]}</a></p></main>')
+        toc = "".join(f'<li><div><a href="{folder}{s}.html">{html.escape(n.split(". ", 1)[1])}</a><span>{html.escape(x)}</span></div></li>'
+                      for s, n, x, *_ in pages)
+        return (f'<div class="col"><h1 class="shout">{t["shout"]}</h1>'
+                f'<p class="lede">{t["sub"]}</p><p>{t["hello"]}</p><p class="note aside">↙ {t["margin"]}</p><div data-sketch="sky"></div>'
+                f'<h2 class="hand">{t["chapters"]}</h2><ol class="toc">{toc}</ol>'
+                f'<figure class="photo"><img src="{root}assets/colonnade.png" alt=""><figcaption>{t["photo"]}</figcaption></figure>'
+                f'<h2 class="hand">{t["more"]}</h2><div data-sketch="march"></div><div data-sketch="island"></div>'
+                f'<h2 class="hand">{t["join"]}</h2><p>{t["join_text"]}</p>'
+                f'<p><a href="{REPO}/fork">fork</a> · <a href="{REPO}/issues/new">{t["issue"]}</a> · <a href="{REPO}/blob/main/CONTRIBUTING.md">{t["guide"]}</a></p></div>')
 
-    write(f"{lang}/index.html", page(lang, f"{t['book']} · URP Clouds & Fog", cover("../", ""), "../", f"../{t['other']}/index.html"))
+    write(f"{lang}/index.html", page(lang, t["title"], cover("../", ""), "../", f"../{t['other']}/index.html"))
     if lang == "en":
-        write("index.html", page(lang, "URP Volumetric Clouds & Fog", cover("", "en/"), "", "pt/index.html"))
+        write("index.html", page(lang, t["title"], cover("", "en/"), "", "pt/index.html"))
 print("built")

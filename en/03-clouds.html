@@ -2,17 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>3. Clouds · URP Clouds &amp; Fog</title>
-<meta name="description" content="Volumetric clouds and fog for Unity 6 + URP, written from scratch. See how they work inside, play with the ideas and take the code.">
+<title>3. Clouds · Clouds and fog in URP, a notebook</title>
+<meta name="description" content="Notes on how we made volumetric clouds and fog for Unity 6, with sketches you can poke.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400&family=Shantell+Sans:wght@400;700&family=IBM+Plex+Mono&display=swap">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<header class="top"><b><a href="../index.html">☁ URP Clouds &amp; Fog</a></b>
-<a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">Code</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">Wiki</a><a href="../pt/03-nuvens.html">Português</a></header>
-<div class="book"><aside><a href="index.html">Contents</a><a class="" href="01-overview.html">1. Overview</a><a class="" href="02-noise.html">2. Noise</a><a class="on" href="03-clouds.html">3. Clouds</a><a class="" href="04-fog.html">4. Fog and sun rays</a><a class="" href="05-shadows.html">5. Shadows and transparents</a><a class="" href="06-problems.html">6. Problems and fixes</a></aside><article><h1>3. Clouds</h1><blockquote>
-<p><strong>In one sentence:</strong> Each sky pixel crosses the cloud layer asking how much cloud there is and how much sunlight reaches it.</p>
-</blockquote>
-<div class="markdown-heading"><h2 class="heading-element">A layer on a ball</h2><a id="user-content-a-layer-on-a-ball" class="anchor" aria-label="Permalink: A layer on a ball" href="#a-layer-on-a-ball"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<div class="page">
+<nav class="top"><a class="name" href="../index.html">Clouds and fog in URP, a notebook</a><a href="../index.html">all pages</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">code</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">wiki</a><a href="../pt/03-nuvens.html">em português</a></nav>
+<article class="col"><h1>3. Clouds</h1><p class="lede">Each sky pixel crosses the cloud layer asking how much cloud there is and how much sunlight reaches it.</p><div class="markdown-heading"><h2 class="heading-element">A layer on a ball</h2><a id="user-content-a-layer-on-a-ball" class="anchor" aria-label="Permalink: A layer on a ball" href="#a-layer-on-a-ball"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
 <p>Clouds live between two altitudes. A flat layer would never meet the horizon, so it is treated as a shell on a huge ball (600 km
 radius): away from the camera the altitude gains a $d^2 / 2R$ term and clouds <strong>come down to the horizon</strong>.</p>
 <p>For each sky pixel the shader finds where the ray enters and leaves the layer and splits that stretch into steps. Grazing rays cross
@@ -112,11 +110,12 @@ without tone mapping.</p>
 </tr>
 </tbody>
 </table>
-<h2>Try it</h2><div class="demo" data-demo="beer"></div><nav class="pager"><a href="02-noise.html">← 2. Noise</a><a href="04-fog.html">4. Fog and sun rays →</a></nav></article></div>
-<footer>HDRP-style effects written for URP. No HDRP code; not affiliated with Unity.<br><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">GitHub</a> · MIT</footer>
-<script src="../assets/demos.js"></script>
+<h2 class="hand">Now you try</h2><div data-sketch="sky"></div><nav class="pager"><a href="02-noise.html">← before: 2. Noise</a><a href="04-fog.html">next: 4. Fog and sun rays →</a></nav></article>
+<footer>Effects in the style of HDRP, written for URP. No HDRP code; not affiliated with Unity. MIT.</footer>
+</div>
+<script src="../assets/draw.js"></script><script src="../assets/sky.js"></script><script src="../assets/sketches.js"></script>
 <script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
 <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
-<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"dark"});</script>
+<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"neutral", look:"handDrawn", fontFamily:"Shantell Sans"});</script>
 </body>
 </html>

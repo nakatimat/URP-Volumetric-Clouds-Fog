@@ -2,17 +2,15 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>3. Nuvens · URP Clouds &amp; Fog</title>
-<meta name="description" content="Nuvens e névoa volumétricas para Unity 6 + URP, escritas do zero. Veja como funcionam por dentro, brinque com as ideias e leve o código.">
+<title>3. Nuvens · Nuvens e névoa na URP, um caderno</title>
+<meta name="description" content="Anotações de como fizemos nuvens e névoa volumétricas para a Unity 6, com rabiscos que dá para cutucar.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400&family=Shantell+Sans:wght@400;700&family=IBM+Plex+Mono&display=swap">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<header class="top"><b><a href="../pt/index.html">☁ URP Clouds &amp; Fog</a></b>
-<a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">Código</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">Wiki</a><a href="../en/03-clouds.html">English</a></header>
-<div class="book"><aside><a href="index.html">Sumário</a><a class="" href="01-visao-geral.html">1. Visão geral</a><a class="" href="02-ruidos.html">2. Ruídos</a><a class="on" href="03-nuvens.html">3. Nuvens</a><a class="" href="04-nevoa.html">4. Névoa e raios de sol</a><a class="" href="05-sombras.html">5. Sombras e transparentes</a><a class="" href="06-problemas.html">6. Problemas e correções</a></aside><article><h1>3. Nuvens</h1><blockquote>
-<p><strong>Em uma frase:</strong> Cada pixel de céu atravessa a camada de nuvens perguntando quanta nuvem há e quanta luz do sol chega ali.</p>
-</blockquote>
-<div class="markdown-heading"><h2 class="heading-element">Uma camada sobre uma bola</h2><a id="user-content-uma-camada-sobre-uma-bola" class="anchor" aria-label="Permalink: Uma camada sobre uma bola" href="#uma-camada-sobre-uma-bola"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<div class="page">
+<nav class="top"><a class="name" href="../pt/index.html">Nuvens e névoa na URP, um caderno</a><a href="../pt/index.html">todas as páginas</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">código</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">wiki</a><a href="../en/03-clouds.html">in English</a></nav>
+<article class="col"><h1>3. Nuvens</h1><p class="lede">Cada pixel de céu atravessa a camada de nuvens perguntando quanta nuvem há e quanta luz do sol chega ali.</p><div class="markdown-heading"><h2 class="heading-element">Uma camada sobre uma bola</h2><a id="user-content-uma-camada-sobre-uma-bola" class="anchor" aria-label="Permalink: Uma camada sobre uma bola" href="#uma-camada-sobre-uma-bola"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
 <p>As nuvens vivem entre duas altitudes. Se a camada fosse plana, nunca encontraria o horizonte. Por isso ela é tratada como casca de uma
 bola enorme (600 km de raio): longe da câmera a altitude ganha um termo $d^2 / 2R$, e as nuvens <strong>descem até o horizonte</strong>.</p>
 <p>Para cada pixel de céu, o shader calcula onde o raio entra e sai da camada e divide esse trecho em passos. Raios rasantes
@@ -112,11 +110,12 @@ para nada deixar rastro.</p>
 </tr>
 </tbody>
 </table>
-<h2>Experimente</h2><div class="demo" data-demo="beer"></div><nav class="pager"><a href="02-ruidos.html">← 2. Ruídos</a><a href="04-nevoa.html">4. Névoa e raios de sol →</a></nav></article></div>
-<footer>Efeitos no estilo do HDRP escritos para URP. Sem código do HDRP; sem vínculo com a Unity.<br><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">GitHub</a> · MIT</footer>
-<script src="../assets/demos.js"></script>
+<h2 class="hand">Agora é com você</h2><div data-sketch="sky"></div><nav class="pager"><a href="02-ruidos.html">← antes: 2. Ruídos</a><a href="04-nevoa.html">depois: 4. Névoa e raios de sol →</a></nav></article>
+<footer>Efeitos no estilo do HDRP, escritos para URP. Sem código do HDRP; sem vínculo com a Unity. MIT.</footer>
+</div>
+<script src="../assets/draw.js"></script><script src="../assets/sky.js"></script><script src="../assets/sketches.js"></script>
 <script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
 <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
-<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"dark"});</script>
+<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"neutral", look:"handDrawn", fontFamily:"Shantell Sans"});</script>
 </body>
 </html>

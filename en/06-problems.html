@@ -2,17 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>6. Problems and fixes · URP Clouds &amp; Fog</title>
-<meta name="description" content="Volumetric clouds and fog for Unity 6 + URP, written from scratch. See how they work inside, play with the ideas and take the code.">
+<title>6. Problems and fixes · Clouds and fog in URP, a notebook</title>
+<meta name="description" content="Notes on how we made volumetric clouds and fog for Unity 6, with sketches you can poke.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400&family=Shantell+Sans:wght@400;700&family=IBM+Plex+Mono&display=swap">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<header class="top"><b><a href="../index.html">☁ URP Clouds &amp; Fog</a></b>
-<a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">Code</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">Wiki</a><a href="../pt/06-problemas.html">Português</a></header>
-<div class="book"><aside><a href="index.html">Contents</a><a class="" href="01-overview.html">1. Overview</a><a class="" href="02-noise.html">2. Noise</a><a class="" href="03-clouds.html">3. Clouds</a><a class="" href="04-fog.html">4. Fog and sun rays</a><a class="" href="05-shadows.html">5. Shadows and transparents</a><a class="on" href="06-problems.html">6. Problems and fixes</a></aside><article><h1>6. Problems and fixes</h1><blockquote>
-<p><strong>In one sentence:</strong> What went wrong, why, and how it was solved.</p>
-</blockquote>
-<p>This is the part technical articles usually skip.</p>
+<div class="page">
+<nav class="top"><a class="name" href="../index.html">Clouds and fog in URP, a notebook</a><a href="../index.html">all pages</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">code</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">wiki</a><a href="../pt/06-problemas.html">em português</a></nav>
+<article class="col"><h1>6. Problems and fixes</h1><p class="lede">What went wrong, why, and how it was solved.</p><p>This is the part technical articles usually skip.</p>
 <div class="markdown-heading"><h2 class="heading-element">Clouds not round enough, and grainy</h2><a id="user-content-clouds-not-round-enough-and-grainy" class="anchor" aria-label="Permalink: Clouds not round enough, and grainy" href="#clouds-not-round-enough-and-grainy"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
 <p><strong>Cause:</strong> a single noise, and every frame started from nothing.
 <strong>Fix:</strong> separate shape and detail noises (equalised Perlin-Worley), a curved horizon and accumulation over frames.</p>
@@ -46,11 +44,12 @@ it before</strong> the fog is drawn, and the shafts measured the same with the o
 <li>Clouds seen from inside or above.</li>
 <li>Orthographic cameras, Compatibility Mode and VR.</li>
 </ul>
-<nav class="pager"><a href="05-shadows.html">← 5. Shadows and transparents</a><span></span></nav></article></div>
-<footer>HDRP-style effects written for URP. No HDRP code; not affiliated with Unity.<br><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">GitHub</a> · MIT</footer>
-<script src="../assets/demos.js"></script>
+<nav class="pager"><a href="05-shadows.html">← before: 5. Shadows and transparents</a><span></span></nav></article>
+<footer>Effects in the style of HDRP, written for URP. No HDRP code; not affiliated with Unity. MIT.</footer>
+</div>
+<script src="../assets/draw.js"></script><script src="../assets/sky.js"></script><script src="../assets/sketches.js"></script>
 <script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
 <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
-<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"dark"});</script>
+<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"neutral", look:"handDrawn", fontFamily:"Shantell Sans"});</script>
 </body>
 </html>
