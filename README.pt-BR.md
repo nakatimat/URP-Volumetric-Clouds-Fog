@@ -1,6 +1,6 @@
 # URP Volumetric Clouds & Fog
 
-## BRING UNITY HDRP INTO YOUR URP PROJECT!
+## TRAGA O HDRP DA UNITY PARA O SEU PROJETO URP!
 
 *Nuvens e névoa volumétricas no estilo do HDRP, escritas do zero para URP. Sem código do HDRP; sem vínculo com a Unity.*
 
