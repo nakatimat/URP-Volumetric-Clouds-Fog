@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Névoa voxel interativa na Unity URP: fog no chão que reage ao jogador</title>
+<meta name="description" content="Como fazer uma névoa no chão que o jogador empurra: grade em compute shader, stable fluids e ruído arrastado.">
+<link rel="canonical" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/pt/07-nevoa-voxel.html">
+<link rel="alternate" hreflang="en" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/07-voxel-fog.html">
+<link rel="alternate" hreflang="pt-BR" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/pt/07-nevoa-voxel.html">
+<link rel="alternate" hreflang="x-default" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/07-voxel-fog.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Névoa voxel interativa na Unity URP: fog no chão que reage ao jogador">
+<meta property="og:description" content="Como fazer uma névoa no chão que o jogador empurra: grade em compute shader, stable fluids e ruído arrastado.">
+<meta property="og:url" content="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/pt/07-nevoa-voxel.html">
+<meta property="og:image" content="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/assets/colonnade.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Névoa voxel interativa na Unity URP: fog no chão que reage ao jogador", "description": "Como fazer uma névoa no chão que o jogador empurra: grade em compute shader, stable fluids e ruído arrastado.", "inLanguage": "pt-BR", "url": "https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/pt/07-nevoa-voxel.html", "image": "https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/assets/colonnade.png", "about": ["Unity", "Universal Render Pipeline", "volumetric fog", "volumetric clouds"], "author": {"@type": "Person", "name": "nakatimat", "url": "https://github.com/nakatimat"}, "license": "https://opensource.org/license/mit"}</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400&family=Shantell+Sans:wght@400;700&family=IBM+Plex+Mono&display=swap">
+<link rel="stylesheet" href="../assets/style.css?v=02f05d49">
+</head>
+<body>
+<header class="bar"><div><a class="name" href="../pt/index.html">Nuvens e névoa na URP · documento técnico</a><a href="../pt/index.html">todas as páginas</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">código</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">wiki</a><div class="lang" aria-label="language"><b>Português</b><a href="../en/07-voxel-fog.html" hreflang="en">English</a></div></div></header>
+<div class="page">
+<div class="chapter"><aside><a class="" href="01-visao-geral.html">1. Visão geral</a><a class="" href="02-ruidos.html">2. Ruídos</a><a class="" href="03-nuvens.html">3. Nuvens</a><a class="" href="04-nevoa.html">4. Névoa e raios de sol</a><a class="" href="05-sombras.html">5. Sombras e transparentes</a><a class="" href="06-problemas.html">6. Problemas e correções</a><a class="on" href="07-nevoa-voxel.html">7. Névoa em voxel</a><a class="" href="08-limites-referencias.html">8. Limites e referências</a></aside><article><h1>7. Névoa em voxel</h1><p class="lede">O chão é uma grade de pequenas células que lembram o que um corpo fez com a névoa, e o desenho é entortado por essa memória.</p><p>É o efeito que costuma ser procurado como <strong>névoa voxel</strong>, <strong>névoa interativa</strong> ou <strong>névoa no chão que reage ao jogador</strong> na Unity URP. Um
+esclarecimento antes: não é um volume de voxels em 3D. A névoa do chão é baixa e larga, então a grade é vista <strong>de cima</strong>, com uma camada
+de baixo e uma de cima em cada célula. Quem usa células 3D de verdade (froxels) é a névoa do ar (<a href="04-nevoa.html">capítulo 4</a>).</p>
+<div class="markdown-heading"><h2 class="heading-element">O que cada célula guarda</h2><a id="user-content-o-que-cada-célula-guarda" class="anchor" aria-label="Permalink: O que cada célula guarda" href="#o-que-cada-célula-guarda"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<table>
+<thead>
+<tr>
+<th>Valor</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>vento (x, z)</td>
+<td>como o ar se move ali, em metros por segundo</td>
+</tr>
+<tr>
+<td>quantidade, baixa e alta</td>
+<td>quanta névoa sobrou: 1 intocada, menos onde afinou, mais que 1 onde acumulou</td>
+</tr>
+<tr>
+<td>arrasto (x, z)</td>
+<td>quanto o desenho daquela célula foi levado pelos corpos, em metros</td>
+</tr>
+</tbody>
+</table>
+<p>O formato da névoa (bancos e fiapos) <strong>não</strong> é guardado. Ele vem de um ruído 3D, lido na hora de desenhar.</p>
+<div class="mermaid">flowchart LR
+  A[corpos] --&gt; B[advecção] --&gt; C[divergência] --&gt; D[pressão, 12 rodadas] --&gt; E[projeção] --&gt; F[mapa da forma] --&gt; G[raymarching]</div>
+<div class="markdown-heading"><h2 class="heading-element">Um passo da simulação</h2><a id="user-content-um-passo-da-simulação" class="anchor" aria-label="Permalink: Um passo da simulação" href="#um-passo-da-simulação"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<ol>
+<li>
+<strong>Advecção.</strong> Cada célula pergunta onde o seu ar estava um passo atrás e copia de lá (semi-lagrangiana, a partir de <em>Stable Fluids</em>, de
+Stam). A quantidade é lida com pesos Catmull-Rom em dezesseis células, limitada às quatro mais próximas, para as bordas dos buracos
+continuarem nítidas.</li>
+<li>
+<strong>Confinamento de vorticidade.</strong> Copiar valores apaga os redemoinhos pequenos; uma força os devolve (Fedkiw, Stam e Jensen, 2001).</li>
+<li>
+<strong>Corpos.</strong> Até 32 bolas, uma por osso ou objeto, empurram o ar, acumulam névoa à frente e afinam o que atravessam.</li>
+<li>
+<strong>Pressão.</strong> A parte do fluxo que espremeria o ar é removida com 12 rodadas de Jacobi (Harris, GPU Gems, capítulo 38), menos onde um
+corpo passa: ali o ar pode sair, ou a névoa nunca se abriria.</li>
+</ol>
+<div class="markdown-heading"><h2 class="heading-element">Empurrada, não apagada</h2><a id="user-content-empurrada-não-apagada" class="anchor" aria-label="Permalink: Empurrada, não apagada" href="#empurrada-não-apagada"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>A primeira versão afinava a névoa por onde o corpo passava. Na tela parecia névoa <strong>sumindo</strong>. A segunda acumulava névoa à frente, e
+parecia névoa <strong>inflando</strong>. A causa era a mesma: bancos e fiapos ficavam pregados no chão, só a quantidade mudava.</p>
+<p>A correção é o terceiro valor da tabela. Cada célula acumula quanto o fluxo perto de um corpo a carregou, e tanto os bancos quanto os
+fiapos são lidos <strong>essa distância atrás</strong>:</p>
+<div class="highlight highlight-source-hlsl"><pre><span class="pl-k">float2</span> drag = _Drag.<span class="pl-c1">SampleLevel</span>(sampler_linear_clamp, from, <span class="pl-c1">0</span>) * <span class="pl-c1">exp</span>(-DRAG_RETURN * _Step);
+drag += (here - wind) * (_Flow.y * <span class="pl-c1">saturate</span>(near * <span class="pl-c1">2.0</span>) * _Step);
+...
+value = <span class="pl-c1">saturate</span>(<span class="pl-c1">Banks</span>(place - drag) * allowed) * amount;</pre></div>
+<p>Três limites evitam o aspecto de gelatina: no máximo <strong>0,6 m</strong>, volta lenta (<strong>0,35 por segundo</strong>) e só perto do que se moveu.</p>
+<div class="markdown-heading"><h2 class="heading-element">O desenho</h2><a id="user-content-o-desenho" class="anchor" aria-label="Permalink: O desenho" href="#o-desenho"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>Um segundo passo percorre cada raio dentro da caixa em meia resolução, com uma busca curta pela superfície exata da névoa, para ela ficar
+parada quando a câmera se move. É iluminado pelo mapa de sombras do sol e pelas lâmpadas, escurece por Beer-Lambert e fica <strong>dentro</strong> da
+névoa do ar, na própria distância.</p>
+<div class="markdown-heading"><h2 class="heading-element">Custo</h2><a id="user-content-custo" class="anchor" aria-label="Permalink: Custo" href="#custo"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>Numa sala de pedra fechada, 1920×1080, RTX 3060, no editor: o desenho foi de 2,05 para <strong>1,03 ms</strong> depois de otimizar, e o quadro de 4,83
+para 3,59 ms. Medido antes de o campo de arrasto ser adicionado.</p>
+<div class="markdown-heading"><h2 class="heading-element">Ajustes que importam</h2><a id="user-content-ajustes-que-importam" class="anchor" aria-label="Permalink: Ajustes que importam" href="#ajustes-que-importam"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p><code>Coverage</code> e <code>Bank Size</code> (quanto do chão tem névoa), <code>Density</code>, <code>Layer Height</code> e <code>Wisps</code> (a aparência), <code>Drag</code> e <code>Heap</code> (o empurrão),
+<code>Clearing</code> e <code>Refill</code> (o rastro).</p>
+<p>Inspiração: <em>How I Made Ocarina of Time-ish Ground Fog in Godot</em>, de OnlyJasonCanDo (<a href="https://www.youtube.com/watch?v=iYIrg6ML2a8" rel="nofollow">vídeo</a>).
+O código daqui foi escrito do zero para a URP.</p>
+<nav class="pager"><a href="06-problemas.html">← antes: 6. Problemas e correções</a><a href="08-limites-referencias.html">depois: 8. Limites e referências →</a></nav></article><section class="play"><h2 class="hand">Experimente</h2><div data-sketch="stir"></div></section></div>
+<footer>Efeitos no estilo do HDRP, escritos para URP. Sem código do HDRP; sem vínculo com a Unity. MIT.</footer>
+</div>
+<script src="../assets/draw.js?v=32ab4b51"></script><script src="../assets/sky.js?v=ece2e00b"></script><script src="../assets/sketches.js?v=02808e1d"></script>
+<script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
+<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"neutral", look:"handDrawn", fontFamily:"Shantell Sans"});</script>
+</body>
+</html>

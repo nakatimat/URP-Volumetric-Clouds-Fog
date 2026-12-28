@@ -2,15 +2,26 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>5. Shadows and transparents · Clouds and fog in URP · technical document</title>
-<meta name="description" content="Technical document on how volumetric clouds and fog were built for Unity 6, with interactive simulations.">
+<title>Cloud shadows and fog on transparent objects in URP</title>
+<meta name="description" content="Cloud shadows through a light cookie, and correct volumetric fog on glass and particles in Unity URP.">
+<link rel="canonical" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/05-shadows.html">
+<link rel="alternate" hreflang="en" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/05-shadows.html">
+<link rel="alternate" hreflang="pt-BR" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/pt/05-sombras.html">
+<link rel="alternate" hreflang="x-default" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/05-shadows.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Cloud shadows and fog on transparent objects in URP">
+<meta property="og:description" content="Cloud shadows through a light cookie, and correct volumetric fog on glass and particles in Unity URP.">
+<meta property="og:url" content="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/05-shadows.html">
+<meta property="og:image" content="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/assets/colonnade.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Cloud shadows and fog on transparent objects in URP", "description": "Cloud shadows through a light cookie, and correct volumetric fog on glass and particles in Unity URP.", "inLanguage": "en", "url": "https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/05-shadows.html", "image": "https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/assets/colonnade.png", "about": ["Unity", "Universal Render Pipeline", "volumetric fog", "volumetric clouds"], "author": {"@type": "Person", "name": "nakatimat", "url": "https://github.com/nakatimat"}, "license": "https://opensource.org/license/mit"}</script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400&family=Shantell+Sans:wght@400;700&family=IBM+Plex+Mono&display=swap">
-<link rel="stylesheet" href="../assets/style.css?v=05492694">
+<link rel="stylesheet" href="../assets/style.css?v=02f05d49">
 </head>
 <body>
 <header class="bar"><div><a class="name" href="../index.html">Clouds and fog in URP · technical document</a><a href="../index.html">all pages</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">code</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">wiki</a><div class="lang" aria-label="language"><b>English</b><a href="../pt/05-sombras.html" hreflang="pt">Português</a></div></div></header>
 <div class="page">
-<div class="chapter"><aside><a class="" href="01-overview.html">1. Overview</a><a class="" href="02-noise.html">2. Noise</a><a class="" href="03-clouds.html">3. Clouds</a><a class="" href="04-fog.html">4. Fog and sun rays</a><a class="on" href="05-shadows.html">5. Shadows and transparents</a><a class="" href="06-problems.html">6. Problems and fixes</a></aside><article><h1>5. Shadows and transparents</h1><p class="lede">The clouds become a filter on the sunlight, and each pane or particle takes the fog of its own distance.</p><div class="markdown-heading"><h2 class="heading-element">Cloud shadows</h2><a id="user-content-cloud-shadows" class="anchor" aria-label="Permalink: Cloud shadows" href="#cloud-shadows"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<div class="chapter"><aside><a class="" href="01-overview.html">1. Overview</a><a class="" href="02-noise.html">2. Noise</a><a class="" href="03-clouds.html">3. Clouds</a><a class="" href="04-fog.html">4. Fog and sun rays</a><a class="on" href="05-shadows.html">5. Shadows and transparents</a><a class="" href="06-problems.html">6. Problems and fixes</a><a class="" href="07-voxel-fog.html">7. Voxel fog</a><a class="" href="08-limits-references.html">8. Limits and references</a></aside><article><h1>5. Shadows and transparents</h1><p class="lede">The clouds become a filter on the sunlight, and each pane or particle takes the fog of its own distance.</p><div class="markdown-heading"><h2 class="heading-element">Cloud shadows</h2><a id="user-content-cloud-shadows" class="anchor" aria-label="Permalink: Cloud shadows" href="#cloud-shadows"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
 <p>URP allows a <strong>cookie</strong> on the main light: a texture that filters the sunlight. URP's materials and the terrain already follow it by
 themselves. So it is enough to draw the clouds into it.</p>
 <p>Each pixel of the texture (512², covering 6 km) is <strong>one ray toward the sun</strong>. The shader crosses the cloud layer in 12 steps with the
@@ -69,7 +80,7 @@ fog):</p>
 <nav class="pager"><a href="04-fog.html">← before: 4. Fog and sun rays</a><a href="06-problems.html">next: 6. Problems and fixes →</a></nav></article><section class="play"><h2 class="hand">Try it</h2><div data-sketch="island"></div><div data-sketch="glass"></div></section></div>
 <footer>Effects in the style of HDRP, written for URP. No HDRP code; not affiliated with Unity. MIT.</footer>
 </div>
-<script src="../assets/draw.js?v=cc25734d"></script><script src="../assets/sky.js?v=e1283b13"></script><script src="../assets/sketches.js?v=c4b947e5"></script>
+<script src="../assets/draw.js?v=32ab4b51"></script><script src="../assets/sky.js?v=ece2e00b"></script><script src="../assets/sketches.js?v=02808e1d"></script>
 <script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
 <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
 <script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"neutral", look:"handDrawn", fontFamily:"Shantell Sans"});</script>

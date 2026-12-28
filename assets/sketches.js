@@ -240,4 +240,57 @@
     drag(canvas, x => { pane = Math.max(100, Math.min(450, x)); draw(); });
     draw();
   };
+
+  // Ground fog seen from above: a body dragged through it, erasing or pushing.
+  sketches.stir = host => {
+    const { canvas, controls } = lab(host, T("Apagar ou empurrar?", "Erase or push?"),
+      T("Névoa vista de cima. Arraste o corpo através dela. Sem a marca, ela só some; com a marca, o desenho é carregado junto.",
+        "Fog seen from above. Drag the body through it. Unticked, it only vanishes; ticked, the drawing is carried along."), 640, 360);
+    const g = canvas.getContext("2d");
+    const size = 8, wide = 80, tall = 45, radius = 42;
+    const left = new Float32Array(wide * tall).fill(1), dx = new Float32Array(wide * tall), dy = new Float32Array(wide * tall);
+    let bx = 320, by = 180, running = false;
+    const push = check(controls, T("Empurrar o desenho", "Push the drawing"), true, wake);
+    const refill = range(controls, T("Volta da névoa", "Refill"), 0, 1, .3, .05, v => v.toFixed(2), wake);
+    function draw() {
+      clear(g);
+      for (let j = 0; j < tall; j++) for (let i = 0; i < wide; i++) {
+        const k = j * wide + i, x = i * size - dx[k], y = j * size - dy[k];
+        const bank = noise(x / 74, y / 74) * .65 + noise(x / 27 + 9, y / 27) * .35;
+        const amount = Math.max(0, Math.min(1, (bank - .34) / .28)) * Math.min(1.3, left[k]);
+        g.fillStyle = `rgba(29,79,128,${(amount * .62).toFixed(3)})`;
+        g.fillRect(i * size, j * size, size, size);
+      }
+      circle(g, bx, by, 14, INK, "#f0c94a");
+    }
+    // Runs only while something is still settling, so an idle page costs nothing.
+    function step() {
+      let busy = false;
+      const back = .002 + refill.value * .03;
+      for (let k = 0; k < left.length; k++) {
+        left[k] += (1 - left[k]) * back; dx[k] *= .99; dy[k] *= .99;
+        if (Math.abs(1 - left[k]) > .02 || Math.abs(dx[k]) + Math.abs(dy[k]) > 1) busy = true;
+      }
+      draw();
+      if (busy) requestAnimationFrame(step); else running = false;
+    }
+    function wake() { if (!running) { running = true; requestAnimationFrame(step); } }
+    function move(x, y, pressed) {
+      const mx = pressed ? 0 : x - bx, my = pressed ? 0 : y - by;
+      bx = x; by = y;
+      for (let j = 0; j < tall; j++) for (let i = 0; i < wide; i++) {
+        const k = j * wide + i, far = Math.hypot(i * size - x, j * size - y), near = Math.max(0, 1 - far / (radius * 1.8));
+        if (!near) continue;
+        if (push.on) {
+          dx[k] += mx * near; dy[k] += my * near;
+          const long = Math.hypot(dx[k], dy[k]);
+          if (long > 48) { dx[k] *= 48 / long; dy[k] *= 48 / long; }
+          if (far < radius) left[k] += (.6 - left[k]) * .25;
+        } else if (far < radius) left[k] *= .6;
+      }
+      wake();
+    }
+    drag(canvas, move);
+    draw();
+  };
 })();

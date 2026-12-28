@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Interactive voxel fog for Unity URP: ground fog that reacts to the player</title>
+<meta name="description" content="How to make ground fog that the player pushes: a compute shader grid, stable fluids and a carried noise field.">
+<link rel="canonical" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/07-voxel-fog.html">
+<link rel="alternate" hreflang="en" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/07-voxel-fog.html">
+<link rel="alternate" hreflang="pt-BR" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/pt/07-nevoa-voxel.html">
+<link rel="alternate" hreflang="x-default" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/07-voxel-fog.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Interactive voxel fog for Unity URP: ground fog that reacts to the player">
+<meta property="og:description" content="How to make ground fog that the player pushes: a compute shader grid, stable fluids and a carried noise field.">
+<meta property="og:url" content="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/07-voxel-fog.html">
+<meta property="og:image" content="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/assets/colonnade.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Interactive voxel fog for Unity URP: ground fog that reacts to the player", "description": "How to make ground fog that the player pushes: a compute shader grid, stable fluids and a carried noise field.", "inLanguage": "en", "url": "https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/07-voxel-fog.html", "image": "https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/assets/colonnade.png", "about": ["Unity", "Universal Render Pipeline", "volumetric fog", "volumetric clouds"], "author": {"@type": "Person", "name": "nakatimat", "url": "https://github.com/nakatimat"}, "license": "https://opensource.org/license/mit"}</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400&family=Shantell+Sans:wght@400;700&family=IBM+Plex+Mono&display=swap">
+<link rel="stylesheet" href="../assets/style.css?v=02f05d49">
+</head>
+<body>
+<header class="bar"><div><a class="name" href="../index.html">Clouds and fog in URP · technical document</a><a href="../index.html">all pages</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">code</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">wiki</a><div class="lang" aria-label="language"><b>English</b><a href="../pt/07-nevoa-voxel.html" hreflang="pt">Português</a></div></div></header>
+<div class="page">
+<div class="chapter"><aside><a class="" href="01-overview.html">1. Overview</a><a class="" href="02-noise.html">2. Noise</a><a class="" href="03-clouds.html">3. Clouds</a><a class="" href="04-fog.html">4. Fog and sun rays</a><a class="" href="05-shadows.html">5. Shadows and transparents</a><a class="" href="06-problems.html">6. Problems and fixes</a><a class="on" href="07-voxel-fog.html">7. Voxel fog</a><a class="" href="08-limits-references.html">8. Limits and references</a></aside><article><h1>7. Voxel fog</h1><p class="lede">The floor is a grid of small cells that remember what a body did to the fog, and the drawing is bent by that memory.</p><p>This is the effect often searched for as <strong>voxel fog</strong>, <strong>interactive fog</strong> or <strong>ground fog that reacts to the player</strong> in Unity URP. One
+clarification first: it is not a full 3D voxel volume. Ground fog is flat and wide, so the grid is seen <strong>from above</strong>, with a low and a
+high layer in each cell. The fog of the air (<a href="04-fog.html">chapter 4</a>) is the part that uses true 3D cells (froxels).</p>
+<div class="markdown-heading"><h2 class="heading-element">What each cell remembers</h2><a id="user-content-what-each-cell-remembers" class="anchor" aria-label="Permalink: What each cell remembers" href="#what-each-cell-remembers"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<table>
+<thead>
+<tr>
+<th>Value</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>wind (x, z)</td>
+<td>how the air moves there, in metres per second</td>
+</tr>
+<tr>
+<td>amount, low and high</td>
+<td>how much fog is left: 1 untouched, less where thinned, above 1 where heaped</td>
+</tr>
+<tr>
+<td>carried (x, z)</td>
+<td>how far the drawing over the cell has been taken by the bodies, in metres</td>
+</tr>
+</tbody>
+</table>
+<p>The shape of the fog (banks and wisps) is <strong>not</strong> stored. It comes from 3D noise, read at draw time.</p>
+<div class="mermaid">flowchart LR
+  A[bodies] --&gt; B[advect] --&gt; C[divergence] --&gt; D[pressure, 12 rounds] --&gt; E[project] --&gt; F[shape map] --&gt; G[ray march]</div>
+<div class="markdown-heading"><h2 class="heading-element">One simulation step</h2><a id="user-content-one-simulation-step" class="anchor" aria-label="Permalink: One simulation step" href="#one-simulation-step"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<ol>
+<li>
+<strong>Advect.</strong> Each cell asks where its air was one step ago and copies from there (semi-Lagrangian, after Stam's <em>Stable Fluids</em>). The
+amount is read with Catmull-Rom weights over sixteen cells, clamped to the four nearest, so the edges of the holes stay crisp.</li>
+<li>
+<strong>Vorticity confinement.</strong> Copying values around blurs small whirls away; a force gives them back (Fedkiw, Stam and Jensen, 2001).</li>
+<li>
+<strong>Bodies.</strong> Up to 32 balls, one per bone or object, push the air, heap fog ahead and thin what they pass through.</li>
+<li>
+<strong>Pressure.</strong> The part of the flow that would squeeze the air is removed with 12 Jacobi rounds (Harris, GPU Gems, chapter 38), except
+where a body is passing: there the air is let out, or the fog would never part.</li>
+</ol>
+<div class="markdown-heading"><h2 class="heading-element">Pushed, not erased</h2><a id="user-content-pushed-not-erased" class="anchor" aria-label="Permalink: Pushed, not erased" href="#pushed-not-erased"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>The first version thinned the fog where a body passed. On screen it read as fog <strong>disappearing</strong>. The second heaped fog ahead, and it
+read as fog <strong>inflating</strong>. The cause was the same: banks and wisps stayed nailed to the ground, only their amount changed.</p>
+<p>The fix is the third value in the table. Each cell accumulates how far the flow near a body has carried it, and both the banks and the
+wisps are read <strong>that far back</strong>:</p>
+<div class="highlight highlight-source-hlsl"><pre><span class="pl-k">float2</span> drag = _Drag.<span class="pl-c1">SampleLevel</span>(sampler_linear_clamp, from, <span class="pl-c1">0</span>) * <span class="pl-c1">exp</span>(-DRAG_RETURN * _Step);
+drag += (here - wind) * (_Flow.y * <span class="pl-c1">saturate</span>(near * <span class="pl-c1">2.0</span>) * _Step);
+...
+value = <span class="pl-c1">saturate</span>(<span class="pl-c1">Banks</span>(place - drag) * allowed) * amount;</pre></div>
+<p>Three limits keep it from looking like jelly: at most <strong>0.6 m</strong>, a slow return (<strong>0.35 per second</strong>) and only close to what moved.</p>
+<div class="markdown-heading"><h2 class="heading-element">Drawing it</h2><a id="user-content-drawing-it" class="anchor" aria-label="Permalink: Drawing it" href="#drawing-it"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>A second pass marches each ray through the box at half resolution, with a short search for the exact surface of the fog, so it holds
+still when the camera moves. It is lit by the sun's shadow map and by the lamps, dims with Beer-Lambert, and sits <strong>inside</strong> the air fog
+at its own distance.</p>
+<div class="markdown-heading"><h2 class="heading-element">Cost</h2><a id="user-content-cost" class="anchor" aria-label="Permalink: Cost" href="#cost"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>In a closed stone room, 1920×1080, RTX 3060, in the editor: the draw went from 2.05 to <strong>1.03 ms</strong> after optimising, and the frame from
+4.83 to 3.59 ms. Measured before the carried field was added.</p>
+<div class="markdown-heading"><h2 class="heading-element">Settings that matter</h2><a id="user-content-settings-that-matter" class="anchor" aria-label="Permalink: Settings that matter" href="#settings-that-matter"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p><code>Coverage</code> and <code>Bank Size</code> (how much floor has fog), <code>Density</code>, <code>Layer Height</code> and <code>Wisps</code> (how it looks), <code>Drag</code> and <code>Heap</code> (the push),
+<code>Clearing</code> and <code>Refill</code> (the trail).</p>
+<p>Inspiration: <em>How I Made Ocarina of Time-ish Ground Fog in Godot</em>, by OnlyJasonCanDo (<a href="https://www.youtube.com/watch?v=iYIrg6ML2a8" rel="nofollow">video</a>).
+The code here was written from scratch for URP.</p>
+<nav class="pager"><a href="06-problems.html">← before: 6. Problems and fixes</a><a href="08-limits-references.html">next: 8. Limits and references →</a></nav></article><section class="play"><h2 class="hand">Try it</h2><div data-sketch="stir"></div></section></div>
+<footer>Effects in the style of HDRP, written for URP. No HDRP code; not affiliated with Unity. MIT.</footer>
+</div>
+<script src="../assets/draw.js?v=32ab4b51"></script><script src="../assets/sky.js?v=ece2e00b"></script><script src="../assets/sketches.js?v=02808e1d"></script>
+<script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
+<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"neutral", look:"handDrawn", fontFamily:"Shantell Sans"});</script>
+</body>
+</html>

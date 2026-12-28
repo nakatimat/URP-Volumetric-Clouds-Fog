@@ -2,15 +2,26 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>6. Problemas e correções · Nuvens e névoa na URP · documento técnico</title>
-<meta name="description" content="Documento técnico de como foram feitas nuvens e névoa volumétricas para a Unity 6, com simulações interativas.">
+<title>Artefatos de névoa volumétrica na Unity e como corrigir</title>
+<meta name="description" content="Luz vazando pela parede, faixas, grão e sombras sumidas: causas e correções na névoa e nas nuvens para URP.">
+<link rel="canonical" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/pt/06-problemas.html">
+<link rel="alternate" hreflang="en" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/06-problems.html">
+<link rel="alternate" hreflang="pt-BR" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/pt/06-problemas.html">
+<link rel="alternate" hreflang="x-default" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/06-problems.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Artefatos de névoa volumétrica na Unity e como corrigir">
+<meta property="og:description" content="Luz vazando pela parede, faixas, grão e sombras sumidas: causas e correções na névoa e nas nuvens para URP.">
+<meta property="og:url" content="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/pt/06-problemas.html">
+<meta property="og:image" content="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/assets/colonnade.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Artefatos de névoa volumétrica na Unity e como corrigir", "description": "Luz vazando pela parede, faixas, grão e sombras sumidas: causas e correções na névoa e nas nuvens para URP.", "inLanguage": "pt-BR", "url": "https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/pt/06-problemas.html", "image": "https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/assets/colonnade.png", "about": ["Unity", "Universal Render Pipeline", "volumetric fog", "volumetric clouds"], "author": {"@type": "Person", "name": "nakatimat", "url": "https://github.com/nakatimat"}, "license": "https://opensource.org/license/mit"}</script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400&family=Shantell+Sans:wght@400;700&family=IBM+Plex+Mono&display=swap">
-<link rel="stylesheet" href="../assets/style.css?v=05492694">
+<link rel="stylesheet" href="../assets/style.css?v=02f05d49">
 </head>
 <body>
 <header class="bar"><div><a class="name" href="../pt/index.html">Nuvens e névoa na URP · documento técnico</a><a href="../pt/index.html">todas as páginas</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">código</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">wiki</a><div class="lang" aria-label="language"><b>Português</b><a href="../en/06-problems.html" hreflang="en">English</a></div></div></header>
 <div class="page">
-<div class="chapter"><aside><a class="" href="01-visao-geral.html">1. Visão geral</a><a class="" href="02-ruidos.html">2. Ruídos</a><a class="" href="03-nuvens.html">3. Nuvens</a><a class="" href="04-nevoa.html">4. Névoa e raios de sol</a><a class="" href="05-sombras.html">5. Sombras e transparentes</a><a class="on" href="06-problemas.html">6. Problemas e correções</a></aside><article><h1>6. Problemas e correções</h1><p class="lede">O que deu errado, por que e como foi resolvido.</p><p>Esta é a parte que um artigo técnico costuma pular.</p>
+<div class="chapter"><aside><a class="" href="01-visao-geral.html">1. Visão geral</a><a class="" href="02-ruidos.html">2. Ruídos</a><a class="" href="03-nuvens.html">3. Nuvens</a><a class="" href="04-nevoa.html">4. Névoa e raios de sol</a><a class="" href="05-sombras.html">5. Sombras e transparentes</a><a class="on" href="06-problemas.html">6. Problemas e correções</a><a class="" href="07-nevoa-voxel.html">7. Névoa em voxel</a><a class="" href="08-limites-referencias.html">8. Limites e referências</a></aside><article><h1>6. Problemas e correções</h1><p class="lede">O que deu errado, por que e como foi resolvido.</p><p>Esta é a parte que um artigo técnico costuma pular.</p>
 <div class="markdown-heading"><h2 class="heading-element">Nuvens pouco redondas e granuladas</h2><a id="user-content-nuvens-pouco-redondas-e-granuladas" class="anchor" aria-label="Permalink: Nuvens pouco redondas e granuladas" href="#nuvens-pouco-redondas-e-granuladas"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
 <p><strong>Causa:</strong> um ruído só, e cada quadro começava do zero.
 <strong>Correção:</strong> ruídos separados para forma e detalhe (Perlin-Worley equalizado), curvatura no horizonte e acumulação entre quadros.</p>
@@ -39,15 +50,18 @@
 <strong>Lição:</strong> limitação também precisa de teste.</p>
 <div class="markdown-heading"><h2 class="heading-element">Quanto custa a sombra</h2><a id="user-content-quanto-custa-a-sombra" class="anchor" aria-label="Permalink: Quanto custa a sombra" href="#quanto-custa-a-sombra"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
 <p>Entre <strong>0,1 e 0,2 ms</strong> por quadro em 1920×1080, numa RTX 3060, medido no editor alternando com e sem, 150 quadros cada.</p>
+<div class="markdown-heading"><h2 class="heading-element">Listras de luz em paredes escuras</h2><a id="user-content-listras-de-luz-em-paredes-escuras" class="anchor" aria-label="Permalink: Listras de luz em paredes escuras" href="#listras-de-luz-em-paredes-escuras"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p><strong>Causa:</strong> a fatia da névoa do ar que atravessava uma parede buscava luz do <strong>outro lado</strong>, onde batia a lua, uma vez por fatia.
+<strong>Correção:</strong> a amostra de luz de uma célula nunca passa da superfície que está na frente. A ondulação medida na parede caiu de 27 para cerca de 1.</p>
 <div class="markdown-heading"><h2 class="heading-element">O que ainda falta</h2><a id="user-content-o-que-ainda-falta" class="anchor" aria-label="Permalink: O que ainda falta" href="#o-que-ainda-falta"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
 <ul>
 <li>Nuvens vistas de dentro ou de cima.</li>
 <li>Câmera ortográfica, Compatibility Mode e VR.</li>
 </ul>
-<nav class="pager"><a href="05-sombras.html">← antes: 5. Sombras e transparentes</a><span></span></nav></article></div>
+<nav class="pager"><a href="05-sombras.html">← antes: 5. Sombras e transparentes</a><a href="07-nevoa-voxel.html">depois: 7. Névoa em voxel →</a></nav></article></div>
 <footer>Efeitos no estilo do HDRP, escritos para URP. Sem código do HDRP; sem vínculo com a Unity. MIT.</footer>
 </div>
-<script src="../assets/draw.js?v=cc25734d"></script><script src="../assets/sky.js?v=e1283b13"></script><script src="../assets/sketches.js?v=c4b947e5"></script>
+<script src="../assets/draw.js?v=32ab4b51"></script><script src="../assets/sky.js?v=ece2e00b"></script><script src="../assets/sketches.js?v=02808e1d"></script>
 <script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
 <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
 <script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"neutral", look:"handDrawn", fontFamily:"Shantell Sans"});</script>

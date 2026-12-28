@@ -2,15 +2,26 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>6. Problems and fixes · Clouds and fog in URP · technical document</title>
-<meta name="description" content="Technical document on how volumetric clouds and fog were built for Unity 6, with interactive simulations.">
+<title>Volumetric fog artifacts in Unity and how to fix them</title>
+<meta name="description" content="Light leaking through walls, banding, grain and missing shadows: causes and fixes found while building URP fog and clouds.">
+<link rel="canonical" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/06-problems.html">
+<link rel="alternate" hreflang="en" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/06-problems.html">
+<link rel="alternate" hreflang="pt-BR" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/pt/06-problemas.html">
+<link rel="alternate" hreflang="x-default" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/06-problems.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Volumetric fog artifacts in Unity and how to fix them">
+<meta property="og:description" content="Light leaking through walls, banding, grain and missing shadows: causes and fixes found while building URP fog and clouds.">
+<meta property="og:url" content="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/06-problems.html">
+<meta property="og:image" content="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/assets/colonnade.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Volumetric fog artifacts in Unity and how to fix them", "description": "Light leaking through walls, banding, grain and missing shadows: causes and fixes found while building URP fog and clouds.", "inLanguage": "en", "url": "https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/06-problems.html", "image": "https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/assets/colonnade.png", "about": ["Unity", "Universal Render Pipeline", "volumetric fog", "volumetric clouds"], "author": {"@type": "Person", "name": "nakatimat", "url": "https://github.com/nakatimat"}, "license": "https://opensource.org/license/mit"}</script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400&family=Shantell+Sans:wght@400;700&family=IBM+Plex+Mono&display=swap">
-<link rel="stylesheet" href="../assets/style.css?v=05492694">
+<link rel="stylesheet" href="../assets/style.css?v=02f05d49">
 </head>
 <body>
 <header class="bar"><div><a class="name" href="../index.html">Clouds and fog in URP · technical document</a><a href="../index.html">all pages</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">code</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">wiki</a><div class="lang" aria-label="language"><b>English</b><a href="../pt/06-problemas.html" hreflang="pt">Português</a></div></div></header>
 <div class="page">
-<div class="chapter"><aside><a class="" href="01-overview.html">1. Overview</a><a class="" href="02-noise.html">2. Noise</a><a class="" href="03-clouds.html">3. Clouds</a><a class="" href="04-fog.html">4. Fog and sun rays</a><a class="" href="05-shadows.html">5. Shadows and transparents</a><a class="on" href="06-problems.html">6. Problems and fixes</a></aside><article><h1>6. Problems and fixes</h1><p class="lede">What went wrong, why, and how it was solved.</p><p>This is the part technical articles usually skip.</p>
+<div class="chapter"><aside><a class="" href="01-overview.html">1. Overview</a><a class="" href="02-noise.html">2. Noise</a><a class="" href="03-clouds.html">3. Clouds</a><a class="" href="04-fog.html">4. Fog and sun rays</a><a class="" href="05-shadows.html">5. Shadows and transparents</a><a class="on" href="06-problems.html">6. Problems and fixes</a><a class="" href="07-voxel-fog.html">7. Voxel fog</a><a class="" href="08-limits-references.html">8. Limits and references</a></aside><article><h1>6. Problems and fixes</h1><p class="lede">What went wrong, why, and how it was solved.</p><p>This is the part technical articles usually skip.</p>
 <div class="markdown-heading"><h2 class="heading-element">Clouds not round enough, and grainy</h2><a id="user-content-clouds-not-round-enough-and-grainy" class="anchor" aria-label="Permalink: Clouds not round enough, and grainy" href="#clouds-not-round-enough-and-grainy"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
 <p><strong>Cause:</strong> a single noise, and every frame started from nothing.
 <strong>Fix:</strong> separate shape and detail noises (equalised Perlin-Worley), a curved horizon and accumulation over frames.</p>
@@ -39,15 +50,18 @@ it before</strong> the fog is drawn, and the shafts measured the same with the o
 <strong>Lesson:</strong> limitations need testing too.</p>
 <div class="markdown-heading"><h2 class="heading-element">What the shadow costs</h2><a id="user-content-what-the-shadow-costs" class="anchor" aria-label="Permalink: What the shadow costs" href="#what-the-shadow-costs"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
 <p>Between <strong>0.1 and 0.2 ms</strong> per frame at 1920×1080 on an RTX 3060, measured in the editor, alternating on and off, 150 frames each.</p>
+<div class="markdown-heading"><h2 class="heading-element">Stripes of light on dark walls</h2><a id="user-content-stripes-of-light-on-dark-walls" class="anchor" aria-label="Permalink: Stripes of light on dark walls" href="#stripes-of-light-on-dark-walls"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p><strong>Cause:</strong> the slice of the air fog that crossed a wall took its light from the <strong>other side</strong>, where the moon was, once per slice.
+<strong>Fix:</strong> the light sample of a cell never goes past the surface in front of it. The ripple measured on the wall fell from 27 to about 1.</p>
 <div class="markdown-heading"><h2 class="heading-element">Still missing</h2><a id="user-content-still-missing" class="anchor" aria-label="Permalink: Still missing" href="#still-missing"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
 <ul>
 <li>Clouds seen from inside or above.</li>
 <li>Orthographic cameras, Compatibility Mode and VR.</li>
 </ul>
-<nav class="pager"><a href="05-shadows.html">← before: 5. Shadows and transparents</a><span></span></nav></article></div>
+<nav class="pager"><a href="05-shadows.html">← before: 5. Shadows and transparents</a><a href="07-voxel-fog.html">next: 7. Voxel fog →</a></nav></article></div>
 <footer>Effects in the style of HDRP, written for URP. No HDRP code; not affiliated with Unity. MIT.</footer>
 </div>
-<script src="../assets/draw.js?v=cc25734d"></script><script src="../assets/sky.js?v=e1283b13"></script><script src="../assets/sketches.js?v=c4b947e5"></script>
+<script src="../assets/draw.js?v=32ab4b51"></script><script src="../assets/sky.js?v=ece2e00b"></script><script src="../assets/sketches.js?v=02808e1d"></script>
 <script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
 <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
 <script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"neutral", look:"handDrawn", fontFamily:"Shantell Sans"});</script>

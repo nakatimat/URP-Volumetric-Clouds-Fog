@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Névoa volumétrica na Unity URP: limitações técnicas e referências</title>
+<meta name="description" content="Requisitos e limites da névoa e das nuvens volumétricas para URP, e os artigos e palestras em que se apoiam.">
+<link rel="canonical" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/pt/08-limites-referencias.html">
+<link rel="alternate" hreflang="en" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/08-limits-references.html">
+<link rel="alternate" hreflang="pt-BR" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/pt/08-limites-referencias.html">
+<link rel="alternate" hreflang="x-default" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/08-limits-references.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Névoa volumétrica na Unity URP: limitações técnicas e referências">
+<meta property="og:description" content="Requisitos e limites da névoa e das nuvens volumétricas para URP, e os artigos e palestras em que se apoiam.">
+<meta property="og:url" content="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/pt/08-limites-referencias.html">
+<meta property="og:image" content="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/assets/colonnade.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Névoa volumétrica na Unity URP: limitações técnicas e referências", "description": "Requisitos e limites da névoa e das nuvens volumétricas para URP, e os artigos e palestras em que se apoiam.", "inLanguage": "pt-BR", "url": "https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/pt/08-limites-referencias.html", "image": "https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/assets/colonnade.png", "about": ["Unity", "Universal Render Pipeline", "volumetric fog", "volumetric clouds"], "author": {"@type": "Person", "name": "nakatimat", "url": "https://github.com/nakatimat"}, "license": "https://opensource.org/license/mit"}</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400&family=Shantell+Sans:wght@400;700&family=IBM+Plex+Mono&display=swap">
+<link rel="stylesheet" href="../assets/style.css?v=02f05d49">
+</head>
+<body>
+<header class="bar"><div><a class="name" href="../pt/index.html">Nuvens e névoa na URP · documento técnico</a><a href="../pt/index.html">todas as páginas</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">código</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">wiki</a><div class="lang" aria-label="language"><b>Português</b><a href="../en/08-limits-references.html" hreflang="en">English</a></div></div></header>
+<div class="page">
+<div class="chapter"><aside><a class="" href="01-visao-geral.html">1. Visão geral</a><a class="" href="02-ruidos.html">2. Ruídos</a><a class="" href="03-nuvens.html">3. Nuvens</a><a class="" href="04-nevoa.html">4. Névoa e raios de sol</a><a class="" href="05-sombras.html">5. Sombras e transparentes</a><a class="" href="06-problemas.html">6. Problemas e correções</a><a class="" href="07-nevoa-voxel.html">7. Névoa em voxel</a><a class="on" href="08-limites-referencias.html">8. Limites e referências</a></aside><article><h1>8. Limites e referências</h1><p class="lede">O que as técnicas não fazem, e as pesquisas em que se apoiam.</p><p>Feito para <strong>Unity 6 (6000.3) e URP 17.3</strong>, em Render Graph.</p>
+<div class="markdown-heading"><h2 class="heading-element">Requisitos</h2><a id="user-content-requisitos" class="anchor" aria-label="Permalink: Requisitos" href="#requisitos"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<table>
+<thead>
+<tr>
+<th>Necessário</th>
+<th>Para</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compute shaders</td>
+<td>as duas névoas</td>
+</tr>
+<tr>
+<td>Forward+ ou Deferred+</td>
+<td>luzes pontuais e spots dentro da névoa do ar</td>
+</tr>
+<tr>
+<td>Light cookies ligados no asset da URP</td>
+<td>sombra das nuvens</td>
+</tr>
+</tbody>
+</table>
+<div class="markdown-heading"><h2 class="heading-element">Limitações técnicas</h2><a id="user-content-limitações-técnicas" class="anchor" aria-label="Permalink: Limitações técnicas" href="#limitações-técnicas"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p><strong>Nuvens</strong></p>
+<ul>
+<li>Só vistas de baixo.</li>
+<li>Uma única camada.</li>
+</ul>
+<p><strong>Névoa do ar (froxels)</strong></p>
+<ul>
+<li>64 fatias de profundidade: detalhe mais fino que uma fatia vira média.</li>
+<li>Objetos transparentes só recebem com shaders que a pedem.</li>
+</ul>
+<p><strong>Névoa do chão (grade voxel)</strong></p>
+<ul>
+<li>Uma grade vista de cima com duas alturas, não um volume 3D: a névoa não sobe numa mesa para cair do outro lado.</li>
+<li>Uma caixa por cena.</li>
+<li>Sem obstáculos na simulação: ondas e empurrões atravessam paredes e pilares.</li>
+<li>No máximo 32 bolas em movimento ao mesmo tempo.</li>
+<li>Objetos transparentes não a recebem.</li>
+<li>Sobre um terreno, a máscara de onde pode haver névoa é pintada à parte e não se atualiza sozinha.</li>
+</ul>
+<p><strong>Geral</strong></p>
+<ul>
+<li>Sem câmera ortográfica, sem Compatibility Mode, não testado em VR.</li>
+<li>Os tempos foram medidos no editor, numa só máquina (RTX 3060); sem medições em build ou celular.</li>
+</ul>
+<div class="markdown-heading"><h2 class="heading-element">Pesquisas e referências</h2><a id="user-content-pesquisas-e-referências" class="anchor" aria-label="Permalink: Pesquisas e referências" href="#pesquisas-e-referências"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>Todo o código foi escrito para este projeto. Estas publicações e trabalhos guiaram.</p>
+<ul>
+<li>A. Schneider, N. Vos, <em>The Real-time Volumetric Cloudscapes of Horizon: Zero Dawn</em>, SIGGRAPH 2015 (camada de nuvens e termo powder).</li>
+<li>M. Wrenninge, C. Kulla, V. Lundqvist, <em>Oz: The Great and Volumetric</em>, SIGGRAPH 2013 (camadas de espalhamento múltiplo).</li>
+<li>S. Hillaire, <em>Physically Based and Unified Volumetric Rendering in Frostbite</em>, SIGGRAPH 2015 (integração do espalhamento).</li>
+<li>B. Wronski, <em>Volumetric Fog: Unified Compute Shader Based Solution to Atmospheric Scattering</em>, SIGGRAPH 2014 (névoa em froxels).</li>
+<li>K. Mitchell, <em>Volumetric Light Scattering as a Post-Process</em>, <a href="https://developer.nvidia.com/gpugems/gpugems3/part-ii-light-and-shadows/chapter-13-volumetric-light-scattering-post-process" rel="nofollow">GPU Gems 3, chapter 13</a> (god rays em screen space).</li>
+<li>J. Stam, <em>Stable Fluids</em>, SIGGRAPH 1999 (<a href="https://www.dgp.toronto.edu/public_user/stam/reality/Research/pdf/ns.pdf" rel="nofollow">pdf</a>) (fluido semi-lagrangiano).</li>
+<li>J. Stam, <em>Real-Time Fluid Dynamics for Games</em>, GDC 2003 (<a href="https://www.dgp.toronto.edu/public_user/stam/reality/Research/pdf/GDC03.pdf" rel="nofollow">pdf</a>) (o solver de fluidos para jogos).</li>
+<li>R. Fedkiw, J. Stam, H. W. Jensen, <a href="https://www.graphics.stanford.edu/papers/smoke/" rel="nofollow"><em>Visual Simulation of Smoke</em></a>, SIGGRAPH 2001 (confinamento de vorticidade).</li>
+<li>M. Harris, <em>Fast Fluid Dynamics Simulation on the GPU</em>, <a href="https://developer.nvidia.com/gpugems/gpugems/part-vi-beyond-triangles/chapter-38-fast-fluid-dynamics-simulation-gpu" rel="nofollow">GPU Gems, chapter 38</a> (fluidos na GPU).</li>
+<li>E. Catmull, R. Rom, <a href="https://doi.org/10.1016/B978-0-12-079050-0.50020-5" rel="nofollow"><em>A Class of Local Interpolating Splines</em></a>, 1974 (interpolação Catmull-Rom).</li>
+<li>L. Henyey, J. Greenstein, <em>Diffuse Radiation in the Galaxy</em>, 1941 (função de fase).</li>
+<li>S. Worley, <em>A Cellular Texture Basis Function</em>, SIGGRAPH 1996 (ruído celular).</li>
+<li>J. Jimenez, <a href="https://www.iryoku.com/next-generation-post-processing-in-call-of-duty-advanced-warfare/" rel="nofollow"><em>Next Generation Post Processing in Call of Duty: Advanced Warfare</em></a>, SIGGRAPH 2014 (interleaved gradient noise).</li>
+<li>OnlyJasonCanDo, <a href="https://www.youtube.com/watch?v=iYIrg6ML2a8" rel="nofollow"><em>How I Made Ocarina of Time-ish Ground Fog in Godot</em></a> (inspiração da névoa no chão).</li>
+<li>
+<a href="https://github.com/jiaozi158/UnityVolumetricCloudsURP">jiaozi158/UnityVolumetricCloudsURP</a> (inspiração para nuvens na URP, sem código usado).</li>
+</ul>
+<nav class="pager"><a href="07-nevoa-voxel.html">← antes: 7. Névoa em voxel</a><span></span></nav></article></div>
+<footer>Efeitos no estilo do HDRP, escritos para URP. Sem código do HDRP; sem vínculo com a Unity. MIT.</footer>
+</div>
+<script src="../assets/draw.js?v=32ab4b51"></script><script src="../assets/sky.js?v=ece2e00b"></script><script src="../assets/sketches.js?v=02808e1d"></script>
+<script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
+<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"neutral", look:"handDrawn", fontFamily:"Shantell Sans"});</script>
+</body>
+</html>

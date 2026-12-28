@@ -2,15 +2,26 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>5. Sombras e transparentes · Nuvens e névoa na URP · documento técnico</title>
-<meta name="description" content="Documento técnico de como foram feitas nuvens e névoa volumétricas para a Unity 6, com simulações interativas.">
+<title>Sombra de nuvens e névoa em objetos transparentes na URP</title>
+<meta name="description" content="Sombra de nuvens pelo cookie da luz, e névoa volumétrica correta em vidro e partículas na Unity URP.">
+<link rel="canonical" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/pt/05-sombras.html">
+<link rel="alternate" hreflang="en" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/05-shadows.html">
+<link rel="alternate" hreflang="pt-BR" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/pt/05-sombras.html">
+<link rel="alternate" hreflang="x-default" href="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/en/05-shadows.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Sombra de nuvens e névoa em objetos transparentes na URP">
+<meta property="og:description" content="Sombra de nuvens pelo cookie da luz, e névoa volumétrica correta em vidro e partículas na Unity URP.">
+<meta property="og:url" content="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/pt/05-sombras.html">
+<meta property="og:image" content="https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/assets/colonnade.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Sombra de nuvens e névoa em objetos transparentes na URP", "description": "Sombra de nuvens pelo cookie da luz, e névoa volumétrica correta em vidro e partículas na Unity URP.", "inLanguage": "pt-BR", "url": "https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/pt/05-sombras.html", "image": "https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/assets/colonnade.png", "about": ["Unity", "Universal Render Pipeline", "volumetric fog", "volumetric clouds"], "author": {"@type": "Person", "name": "nakatimat", "url": "https://github.com/nakatimat"}, "license": "https://opensource.org/license/mit"}</script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400&family=Shantell+Sans:wght@400;700&family=IBM+Plex+Mono&display=swap">
-<link rel="stylesheet" href="../assets/style.css?v=05492694">
+<link rel="stylesheet" href="../assets/style.css?v=02f05d49">
 </head>
 <body>
 <header class="bar"><div><a class="name" href="../pt/index.html">Nuvens e névoa na URP · documento técnico</a><a href="../pt/index.html">todas as páginas</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog">código</a><a href="https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki">wiki</a><div class="lang" aria-label="language"><b>Português</b><a href="../en/05-shadows.html" hreflang="en">English</a></div></div></header>
 <div class="page">
-<div class="chapter"><aside><a class="" href="01-visao-geral.html">1. Visão geral</a><a class="" href="02-ruidos.html">2. Ruídos</a><a class="" href="03-nuvens.html">3. Nuvens</a><a class="" href="04-nevoa.html">4. Névoa e raios de sol</a><a class="on" href="05-sombras.html">5. Sombras e transparentes</a><a class="" href="06-problemas.html">6. Problemas e correções</a></aside><article><h1>5. Sombras e transparentes</h1><p class="lede">As nuvens viram um filtro na luz do sol, e cada vidro ou partícula pega a névoa da própria distância.</p><div class="markdown-heading"><h2 class="heading-element">Sombra das nuvens</h2><a id="user-content-sombra-das-nuvens" class="anchor" aria-label="Permalink: Sombra das nuvens" href="#sombra-das-nuvens"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<div class="chapter"><aside><a class="" href="01-visao-geral.html">1. Visão geral</a><a class="" href="02-ruidos.html">2. Ruídos</a><a class="" href="03-nuvens.html">3. Nuvens</a><a class="" href="04-nevoa.html">4. Névoa e raios de sol</a><a class="on" href="05-sombras.html">5. Sombras e transparentes</a><a class="" href="06-problemas.html">6. Problemas e correções</a><a class="" href="07-nevoa-voxel.html">7. Névoa em voxel</a><a class="" href="08-limites-referencias.html">8. Limites e referências</a></aside><article><h1>5. Sombras e transparentes</h1><p class="lede">As nuvens viram um filtro na luz do sol, e cada vidro ou partícula pega a névoa da própria distância.</p><div class="markdown-heading"><h2 class="heading-element">Sombra das nuvens</h2><a id="user-content-sombra-das-nuvens" class="anchor" aria-label="Permalink: Sombra das nuvens" href="#sombra-das-nuvens"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
 <p>A URP permite um <strong>cookie</strong> na luz principal: uma textura que filtra a luz do sol. Os materiais da URP e o terreno já respeitam o cookie
 sozinhos. Então basta desenhar nele as nuvens.</p>
 <p>Cada pixel da textura (512², cobrindo 6 km) é <strong>um raio que vai em direção ao sol</strong>. O shader atravessa a camada de nuvens em 12 passos,
@@ -69,7 +80,7 @@ névoa grossa de teste):</p>
 <nav class="pager"><a href="04-nevoa.html">← antes: 4. Névoa e raios de sol</a><a href="06-problemas.html">depois: 6. Problemas e correções →</a></nav></article><section class="play"><h2 class="hand">Experimente</h2><div data-sketch="island"></div><div data-sketch="glass"></div></section></div>
 <footer>Efeitos no estilo do HDRP, escritos para URP. Sem código do HDRP; sem vínculo com a Unity. MIT.</footer>
 </div>
-<script src="../assets/draw.js?v=cc25734d"></script><script src="../assets/sky.js?v=e1283b13"></script><script src="../assets/sketches.js?v=c4b947e5"></script>
+<script src="../assets/draw.js?v=32ab4b51"></script><script src="../assets/sky.js?v=ece2e00b"></script><script src="../assets/sketches.js?v=02808e1d"></script>
 <script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]}};</script>
 <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
 <script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; m.initialize({theme:"neutral", look:"handDrawn", fontFamily:"Shantell Sans"});</script>
