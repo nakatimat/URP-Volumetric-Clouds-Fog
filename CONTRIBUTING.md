@@ -4,7 +4,7 @@
 
 ## English
 
-Forks, issues and pull requests are welcome, from a typo fix to a new technique. Beginners too: the [book](Docs/Book/en/README.md)
+Forks, issues and pull requests are welcome, from a typo fix to a new technique. Beginners too: the [book](https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki)
 explains how everything works.
 
 ### Ideas to start with
@@ -31,7 +31,7 @@ Found a bug? Open an **issue** with your Unity and URP versions, graphics card a
 ## Português
 
 Fork, issue e pull request são bem-vindos, de um erro de digitação a uma técnica nova. Iniciantes também: o
-[livro](Docs/Book/pt-BR/README.md) explica como tudo funciona.
+[livro](https://github.com/nakatimat/URP-Volumetric-Clouds-Fog/wiki) explica como tudo funciona.
 
 ### Ideias para começar
 
