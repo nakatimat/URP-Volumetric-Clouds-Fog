@@ -12,7 +12,7 @@ explains how everything works.
 - Clouds seen from inside and from above.
 - Crisper cloud edges and finer shadow edges.
 - Orthographic cameras, Compatibility Mode and VR.
-- More transparent shaders that receive the fog (additive particles, water-like surfaces).
+- More transparent shaders that receive the fog (additive particles, for example).
 - Cheaper quality levels and measurements on other graphics cards and on mobile.
 - New screenshots and example scenes.
 
@@ -38,7 +38,7 @@ Fork, issue e pull request são bem-vindos, de um erro de digitação a uma téc
 - Nuvens vistas de dentro e de cima.
 - Bordas de nuvem mais nítidas e sombras mais definidas.
 - Câmera ortográfica, Compatibility Mode e VR.
-- Mais shaders transparentes que recebem a névoa (partículas aditivas, superfícies como água).
+- Mais shaders transparentes que recebem a névoa (partículas aditivas, por exemplo).
 - Níveis de qualidade mais baratos e medições em outras placas de vídeo e no celular.
 - Novas imagens e cenas de exemplo.
 
