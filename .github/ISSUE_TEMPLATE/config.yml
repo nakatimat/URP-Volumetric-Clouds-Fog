@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "Technical document · Documento técnico"
+    url: https://nakatimat.github.io/URP-Volumetric-Clouds-Fog/
+    about: "How everything works, with its limitations · Como tudo funciona, com as limitações"

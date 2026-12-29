@@ -1,0 +1,66 @@
+name: "Bug report · Relatar um erro"
+description: "Something looks or behaves wrong · Algo aparece ou se comporta errado"
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Shader problems often depend on the versions and the graphics card. English or Portuguese are both fine.
+        Problemas de shader costumam depender das versões e da placa de vídeo. Pode escrever em inglês ou português.
+  - type: textarea
+    id: what
+    attributes:
+      label: "What happens · O que acontece"
+      description: "What was expected and what showed up instead · O que era esperado e o que apareceu"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Steps to see it · Passos para ver o problema"
+      placeholder: |
+        1. Open Assets/Scenes/Demo.unity
+        2. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: "Which part · Qual parte"
+      options:
+        - "Clouds · Nuvens"
+        - "Air fog and god rays · Névoa do ar e god rays"
+        - "Interactive ground fog · Névoa interativa no chão"
+        - "Transparent objects · Objetos transparentes"
+        - "Other · Outra"
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: "Unity and URP versions · Versões da Unity e da URP"
+      placeholder: "Unity 6000.3.20f1, URP 17.3"
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: "Graphics card and system · Placa de vídeo e sistema"
+      placeholder: "RTX 3060, Windows 11, DirectX 12"
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: "Where it happens · Onde acontece"
+      multiple: true
+      options:
+        - "Editor"
+        - "Play Mode"
+        - "Build"
+  - type: textarea
+    id: pictures
+    attributes:
+      label: "Pictures and console messages · Imagens e mensagens do console"
+      description: "Drag images here · Arraste as imagens para cá"

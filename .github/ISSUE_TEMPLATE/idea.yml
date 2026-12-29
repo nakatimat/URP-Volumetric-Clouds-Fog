@@ -1,0 +1,23 @@
+name: "Idea or improvement · Ideia ou melhoria"
+description: "Something new or better · Algo novo ou melhor"
+title: "idea: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: "The idea · A ideia"
+      description: "What it would do and when it would help · O que faria e quando ajudaria"
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: "References · Referências"
+      description: "Games, papers, videos or pictures · Jogos, artigos, vídeos ou imagens"
+  - type: checkboxes
+    id: help
+    attributes:
+      label: "Contribution · Contribuição"
+      options:
+        - label: "I would like to build it · Quero fazer"
